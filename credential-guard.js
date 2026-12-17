@@ -1,6 +1,3 @@
-const attemptLimit = 5;
-const windowMs = 15 * 60 * 1000;
-
 export function adminConfigured(env) {
   return typeof env.ADMIN_TOKEN === "string" && env.ADMIN_TOKEN.length >= 4 &&
     env.ADMIN_TOKEN !== env.SERMON_VAULT_PASSWORD;
@@ -37,7 +34,6 @@ async function matches(input, expected) {
 
 export class CredentialGuard {
   constructor(state, env) {
-    this.storage = state.storage;
     this.env = env;
   }
 
@@ -47,16 +43,6 @@ export class CredentialGuard {
     const reader = mode === "vault" && vaultConfigured(this.env) &&
       await matches(key, this.env.SERMON_VAULT_PASSWORD);
 
-    const result = await this.storage.transaction(async transaction => {
-      const now = Date.now();
-      const failures = (await transaction.get("failures") ?? [])
-        .filter(time => time > now - windowMs);
-      if (failures.length >= attemptLimit) return { status: 429 };
-      if (admin || reader) return { status: 200, admin };
-      failures.push(now);
-      await transaction.put("failures", failures);
-      return { status: 401 };
-    });
-    return Response.json(result);
+    return Response.json(admin || reader ? { status: 200, admin } : { status: 401 });
   }
 }
