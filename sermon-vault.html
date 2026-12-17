@@ -23,7 +23,7 @@
       <div class="actions"><h2 id="vault-library-title">Sermons</h2><button id="vault-lock" type="button">Lock vault</button></div>
       <form id="vault-filters" class="vault-filters" role="search" aria-label="Find sermons">
         <label>Search sermons
-          <input id="vault-search" type="search" placeholder="Title, author, or tag" autocomplete="off">
+          <input id="vault-search" type="search" placeholder="Title, author, tag, or Scripture" autocomplete="off">
         </label>
         <label>Author <select id="vault-filter-author"><option value="">All authors</option></select></label>
         <label>Tag <select id="vault-filter-tag"><option value="">All tags</option></select></label>
@@ -42,6 +42,7 @@
             <select id="vault-kind"><option value="file">Upload a file</option><option value="link">Add a link</option></select>
           </label>
         </div>
+        <label>Scripture reference <input id="vault-scripture" maxlength="160" placeholder="John 3:16–18; Romans 8:1"></label>
         <label>Tags <input id="vault-tags" maxlength="280" placeholder="Manuscript, outline, notes" aria-describedby="vault-tag-help"></label>
         <p id="vault-tag-help">Separate tags with commas. Try manuscript, sermon video, outline, or notes.</p>
         <div id="vault-file-fields">
@@ -63,6 +64,7 @@
       <h2 id="vault-edit-heading">Edit sermon</h2>
       <label>Title <input id="vault-edit-title" maxlength="175" required></label>
       <label>Author <input id="vault-edit-author" maxlength="100" required></label>
+      <label>Scripture reference <input id="vault-edit-scripture" maxlength="160" placeholder="John 3:16–18"></label>
       <label>Tags <input id="vault-edit-tags" maxlength="280" placeholder="Manuscript, outline, notes"></label>
       <label id="vault-edit-link-label" hidden>HTTPS link <input id="vault-edit-url" type="url" maxlength="2048" disabled></label>
       <p id="vault-edit-error" role="status"></p>
@@ -85,6 +87,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="/sermon-vault.js?v=5"></script>
+  <script type="module" src="/sermon-vault.js?v=6"></script>
 </body>
 </html>

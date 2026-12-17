@@ -68,8 +68,8 @@ export async function sermonVault(request, env) {
 }
 
 function publicEntry(id, metadata) {
-  const { name, filename, bytes, author, uploader, uploadedAt, tags = [], kind = "file" } = metadata;
-  return { id, name, filename, bytes, author, uploader, uploadedAt, tags, kind };
+  const { name, filename, bytes, author, uploader, uploadedAt, scripture, tags = [], kind = "file" } = metadata;
+  return { id, name, filename, bytes, author, uploader, uploadedAt, scripture, tags, kind };
 }
 
 function validLink(value) {
@@ -90,11 +90,13 @@ async function addEntry(request, storage, url) {
   if (!author || !uploader || author.length > 100 || uploader.length > 100 || !name || name.length > 175) {
     return reply({ error: "Enter a title, author, and uploader within the field limits." }, 400);
   }
+  const scripture = url.searchParams.get("scripture")?.trim();
+  if (scripture && scripture.length > 160) return reply({ error: "Use 160 characters or fewer for Scripture references." }, 400);
   const tags = readTags(url);
   if (!tags) return reply({ error: "Use up to eight tags of 32 characters each." }, 400);
-  const metadata = { name, author, uploader, uploadedAt: new Date().toISOString(), kind, tags };
+  const metadata = { name, author, uploader, uploadedAt: new Date().toISOString(), kind, tags, ...(scripture ? { scripture } : {}) };
   if (new TextEncoder().encode(JSON.stringify(metadata)).length > maxMetadataBytes) {
-    return reply({ error: "Shorten the title, author, uploader name, or tags." }, 400);
+    return reply({ error: "Shorten the title, author, uploader name, tags, or Scripture references." }, 400);
   }
 
   const id = crypto.randomUUID();
@@ -137,7 +139,7 @@ async function addEntry(request, storage, url) {
   metadata.bytes = size;
   metadata.filename = filename;
   if (new TextEncoder().encode(JSON.stringify(metadata)).length > 1024) {
-    return reply({ error: "Shorten the title, filename, author, uploader name, or tags." }, 400);
+    return reply({ error: "Shorten the title, filename, author, uploader name, tags, or Scripture references." }, 400);
   }
   await storage.put(prefix + id, buffer.buffer, { metadata });
   return reply(publicEntry(id, metadata), 201);
@@ -153,6 +155,8 @@ async function editEntry(request, storage, url, id) {
   if (!id || !/^[0-9a-f-]{36}$/.test(id)) return reply({ error: "Sermon not found." }, 404);
   const name = url.searchParams.get("name")?.trim();
   const author = url.searchParams.get("author")?.trim();
+  const scripture = url.searchParams.get("scripture")?.trim();
+  if (scripture && scripture.length > 160) return reply({ error: "Use 160 characters or fewer for Scripture references." }, 400);
   const tags = readTags(url);
   if (!name || name.length > 175 || !author || author.length > 100) {
     return reply({ error: "Enter a title and author within the field limits." }, 400);
@@ -163,6 +167,10 @@ async function editEntry(request, storage, url, id) {
   const { value, metadata } = await storage.getWithMetadata(key, "arrayBuffer");
   if (!value || !metadata?.name) return reply({ error: "Sermon not found." }, 404);
   const updated = { ...metadata, name, author, tags };
+  if (scripture !== undefined) {
+    if (scripture) updated.scripture = scripture;
+    else delete updated.scripture;
+  }
   let content = value;
   if (metadata.kind === "link") {
     const reader = request.body?.pipeThrough(new TextDecoderStream()).getReader();
@@ -184,7 +192,7 @@ async function editEntry(request, storage, url, id) {
     updated.filename ??= metadata.name;
   }
   if (new TextEncoder().encode(JSON.stringify(updated)).length > 1024) {
-    return reply({ error: "Shorten the title, author, or tags." }, 400);
+    return reply({ error: "Shorten the title, author, tags, or Scripture references." }, 400);
   }
   await storage.put(key, content, { metadata: updated });
   return reply(publicEntry(id, updated));

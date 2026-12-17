@@ -70,6 +70,11 @@ function entryRow(item) {
   const kind = item.kind === "link" ? "Link" : fileSize(item.bytes);
   metadata.textContent = [kind, item.uploader ? "Posted by " + item.uploader : "Uploader unavailable", when].join(" · ");
   details.append(title, metadata);
+  if (item.scripture) {
+    const reference = document.createElement("div");
+    reference.textContent = item.scripture;
+    details.append(reference);
+  }
   if (item.tags?.length) {
     const tags = document.createElement("div");
     tags.className = "sermon-tags";
@@ -128,12 +133,34 @@ function sermonAuthor(item) {
   return item.author || "Unknown author";
 }
 
-function matchesFilters(item, words, author, tag) {
+function parsePassage(text) {
+  const match = searchKey(text).trim().replace(/\s+/g, " ").match(/^((?:[1-3] ?)?[a-z]+(?: [a-z]+)*)\s+(\d+)(?:\s*:\s*(\d+))?(?:\s*[-–—]\s*(?:(\d+)\s*:\s*)?(\d+))?$/);
+  if (!match) return null;
+  const [, book, chapter, verse, endChapter, end] = match;
+  return {
+    book: book.replace(/\s/g, ""),
+    start: [+chapter, +(verse ?? 0)],
+    end: [+(endChapter ?? (!verse && end ? end : chapter)), verse ? +(end ?? verse) : Infinity],
+  };
+}
+
+function matchesPassage(scripture, query) {
+  const order = (a, b) => a[0] - b[0] || a[1] - b[1];
+  return scripture.split(/[;,]/).some(reference => {
+    const range = parsePassage(reference);
+    return range && range.book === query.book &&
+      order(range.start, query.end) <= 0 && order(query.start, range.end) <= 0;
+  });
+}
+
+function matchesFilters(item, words, author, tag, passage) {
   const itemAuthor = searchKey(sermonAuthor(item));
   const tags = (item.tags ?? []).map(searchKey);
   const searchable = [searchKey(item.name), itemAuthor, ...tags].join(" ");
   return (!author || author === itemAuthor) && (!tag || tags.includes(tag)) &&
-    words.every(word => searchable.includes(word));
+    (words.every(word => searchable.includes(word)) ||
+      (passage ? matchesPassage(item.scripture ?? "", passage) :
+        words.every(word => (searchable + " " + searchKey(item.scripture ?? "")).includes(word))));
 }
 
 function fillFilter(select, defaultLabel, values) {
@@ -153,7 +180,8 @@ function refreshFilterOptions() {
 function renderEntries(updateOptions = true) {
   if (updateOptions) refreshFilterOptions();
   const words = searchKey(search.value).trim().split(/\s+/).filter(Boolean);
-  const visible = [...items.values()].filter(item => matchesFilters(item, words, authorFilter.value, tagFilter.value));
+  const passage = parsePassage(search.value);
+  const visible = [...items.values()].filter(item => matchesFilters(item, words, authorFilter.value, tagFilter.value, passage));
   const groups = new Map();
   for (const item of visible) {
     const author = sermonAuthor(item);
@@ -281,7 +309,7 @@ upload.onsubmit = event => {
   if (!body) return;
   const params = {
     kind, name: titleInput.value.trim() || file?.name,
-    author: authorInput.value.trim(), uploader: uploaderInput.value.trim(), tags: get("vault-tags").value,
+    author: authorInput.value.trim(), uploader: uploaderInput.value.trim(), tags: get("vault-tags").value, scripture: get("vault-scripture").value,
   };
   if (kind === "file") params.filename = file.name;
   busy(upload.querySelector("button"), async currentSession => {
@@ -293,6 +321,7 @@ upload.onsubmit = event => {
     renderEntries();
     get("vault-title").value = "";
     get("vault-tags").value = "";
+    get("vault-scripture").value = "";
     fileInput.value = "";
     urlInput.value = "";
     status.textContent = "Sermon added. It may take a moment to appear for other visitors.";
@@ -354,6 +383,7 @@ async function openEditDialog(item) {
   editing = item;
   editTitle.value = item.name;
   editAuthor.value = item.author ?? "";
+  get("vault-edit-scripture").value = item.scripture ?? "";
   editTags.value = (item.tags ?? []).join(", ");
   editURL.value = "";
   const isLink = item.kind === "link";
@@ -386,7 +416,7 @@ editForm.onsubmit = async event => {
   event.preventDefault();
   if (!editing || editSave.disabled) return;
   const item = editing;
-  const params = { id: item.id, name: editTitle.value.trim(), author: editAuthor.value.trim(), tags: editTags.value };
+  const params = { id: item.id, name: editTitle.value.trim(), author: editAuthor.value.trim(), tags: editTags.value, scripture: get("vault-edit-scripture").value };
   editSave.disabled = editCancel.disabled = true;
   editError.textContent = "";
   try {
