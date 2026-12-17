@@ -1,8 +1,12 @@
 import { onRequest } from "./functions/api/resources.js";
 
+import { siteDesign } from "./site-design-api.js";
+
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname === "/api/resources") {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/design") return siteDesign(request, env);
+    if (pathname === "/api/resources") {
       return onRequest({ request, env });
     }
 
