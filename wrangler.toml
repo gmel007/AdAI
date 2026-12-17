@@ -1,0 +1,18 @@
+name = "adai"
+main = "worker.js"
+compatibility_date = "2026-12-16"
+workers_dev = true
+preview_urls = false
+keep_vars = true
+
+[build]
+command = "mkdir -p dist && cp index.html app.js resources.js resources.json _headers dist/"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/resources"]
+
+[[kv_namespaces]]
+binding = "RESOURCES"
+id = "ffa81fa922dc403fb99ab746ae161877"
