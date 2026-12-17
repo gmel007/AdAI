@@ -37,7 +37,7 @@ li { display: flex; align-items: center; justify-content: space-between; gap: 12
 .sermon-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .sermon-tags span { background: #e4f4f0; color: #164b49; border-radius: 12px; padding: 1px 9px; font-size: .82rem; }
 
-.vault-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; gap: 12px; align-items: end; margin: 16px 0 8px; }
+.vault-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; margin: 16px 0 8px; }
 .vault-filters label { margin: 0; }
 .vault-filters input, .vault-filters select { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px; border: 1px solid #9bb0b5; border-radius: 8px; color: inherit; background: white; font: inherit; }
 .vault-filters button { color: #145b54; background: white; white-space: nowrap; }

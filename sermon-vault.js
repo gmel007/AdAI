@@ -11,6 +11,7 @@ const filters = get("vault-filters");
 const search = get("vault-search");
 const authorFilter = get("vault-filter-author");
 const tagFilter = get("vault-filter-tag");
+const bookFilter = get("vault-filter-book");
 const results = get("vault-results");
 let credential = "";
 let cursor = null;
@@ -139,9 +140,20 @@ function parsePassage(text) {
   const [, book, chapter, verse, endChapter, end] = match;
   return {
     book: book.replace(/\s/g, ""),
+    bookName: book,
     start: [+chapter, +(verse ?? 0)],
     end: [+(endChapter ?? (!verse && end ? end : chapter)), verse ? +(end ?? verse) : Infinity],
   };
+}
+
+function scriptureBooks(scripture = "") {
+  return scripture.split(/[;,]/).flatMap(reference => {
+    const text = searchKey(reference).trim().replace(/\s+/g, " ");
+    const book = parsePassage(text)?.bookName ??
+      text.match(/^(?:[1-3] ?)?[a-z]+(?: [a-z]+)*$/)?.[0];
+    if (!book) return [];
+    return [book.replace(/^([1-3])\s*/, "$1 ").replace(/\b[a-z]/g, ch => ch.toUpperCase())];
+  });
 }
 
 function matchesPassage(scripture, query) {
@@ -175,13 +187,16 @@ function refreshFilterOptions() {
   const entries = [...items.values()];
   fillFilter(authorFilter, "All authors", entries.map(sermonAuthor));
   fillFilter(tagFilter, "All tags", entries.flatMap(item => item.tags ?? []));
+  fillFilter(bookFilter, "All books", entries.flatMap(item => scriptureBooks(item.scripture)));
 }
 
 function renderEntries(updateOptions = true) {
   if (updateOptions) refreshFilterOptions();
   const words = searchKey(search.value).trim().split(/\s+/).filter(Boolean);
   const passage = parsePassage(search.value);
-  const visible = [...items.values()].filter(item => matchesFilters(item, words, authorFilter.value, tagFilter.value, passage));
+  const visible = [...items.values()].filter(item =>
+    matchesFilters(item, words, authorFilter.value, tagFilter.value, passage) &&
+    (!bookFilter.value || scriptureBooks(item.scripture).some(book => searchKey(book) === bookFilter.value)));
   const groups = new Map();
   for (const item of visible) {
     const author = sermonAuthor(item);
@@ -216,8 +231,9 @@ filters.addEventListener("submit", event => event.preventDefault());
 search.addEventListener("input", () => renderEntries(false));
 authorFilter.addEventListener("change", () => renderEntries(false));
 tagFilter.addEventListener("change", () => renderEntries(false));
+bookFilter.addEventListener("change", () => renderEntries(false));
 function clearFilters() {
-  search.value = authorFilter.value = tagFilter.value = "";
+  search.value = authorFilter.value = tagFilter.value = bookFilter.value = "";
 }
 filters.addEventListener("reset", event => {
   event.preventDefault();
