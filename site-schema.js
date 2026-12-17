@@ -7,12 +7,14 @@ export const sections = {
   "Resource library": {
     libraryLabel: "Heading label", libraryTitle: "Heading", libraryDescription: "Introduction",
   },
-  "Getting started": {
+  "Start Here": {
     startLabel: "Heading label", startTitle: "Heading",
     stepOneTitle: "First step title", stepOne: "First step description",
     stepTwoTitle: "Second step title", stepTwo: "Second step description",
     stepThreeTitle: "Third step title", stepThree: "Third step description",
   },
+  "What I’m Learning": { learningHeading: "Heading", learningIntro: "Introduction" },
+  "Footer contact": { contactHeading: "Heading", contactNote: "Contact note", contactEmail: "Public email address", contactWebsite: "Website URL (HTTPS)" },
   "Responsible AI and footer": {
     ethicsLabel: "Heading label", ethicsTitle: "Heading", ethicsDescription: "Description",
     churchLink: "Church link text", footerDescription: "Footer description",

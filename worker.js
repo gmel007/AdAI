@@ -6,10 +6,13 @@ import { siteDesign } from "./site-design-api.js";
 
 import { sermonVault } from "./sermon-vault-api.js";
 
+import { learning } from "./learning-api.js";
+
 export default {
   fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/sermons") return sermonVault(request, env);
+    if (pathname === "/api/learning") return learning(request, env);
     if (pathname === "/api/design") return siteDesign(request, env);
     if (pathname === "/api/resources") {
       return onRequest({ request, env });

@@ -1,4 +1,4 @@
-import { sections, colors, images, normalizeDesign } from "./site-schema.js";
+import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=learning1";
 
 const fields = Object.fromEntries([...document.querySelectorAll("[data-site-text]")]
   .map(element => [element.dataset.siteText, element]));
@@ -18,6 +18,22 @@ function apply(design) {
       element.textContent = value;
     }
   }
+  const email = document.querySelector("#contact-email");
+  const website = document.querySelector("#contact-website");
+  const note = document.querySelector("#contact-note");
+  const address = email.textContent.trim();
+  email.hidden = !/^[^\s@<>:?&#]+@[^\s@<>:?&#]+\.[^\s@<>:?&#]+$/.test(address);
+  if (email.hidden) email.removeAttribute("href");
+  else email.href = "mailto:" + address;
+
+  let pageUrl = null;
+  try { pageUrl = new URL(website.textContent.trim()); } catch {}
+  website.hidden = pageUrl?.protocol !== "https:" || !!pageUrl.username || !!pageUrl.password;
+  if (website.hidden) website.removeAttribute("href");
+  else website.href = pageUrl.href;
+  note.hidden = !note.textContent.trim() ||
+    (note.textContent.trim() === defaults.contactNote && (!email.hidden || !website.hidden));
+
   for (const key of Object.keys(colors)) {
     const property = "--site-" + key;
     if (design.colors[key]) document.documentElement.style.setProperty(property, design.colors[key]);
