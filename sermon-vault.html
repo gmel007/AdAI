@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <title>Sermon vault | AdAI</title>
-  <link rel="stylesheet" href="/sermon-vault.css?v=4">
+  <link rel="stylesheet" href="/sermon-vault.css?v=5">
 </head>
 <body>
   <header><a class="brand" href="/">Ad<span>AI</span></a><a href="/">Back to AdAI</a></header>
@@ -21,8 +21,17 @@
     </form>
     <section id="vault-library" hidden aria-labelledby="vault-library-title">
       <div class="actions"><h2 id="vault-library-title">Sermons</h2><button id="vault-lock" type="button">Lock vault</button></div>
+      <form id="vault-filters" class="vault-filters" role="search" aria-label="Find sermons">
+        <label>Search sermons
+          <input id="vault-search" type="search" placeholder="Title, author, or tag" autocomplete="off">
+        </label>
+        <label>Author <select id="vault-filter-author"><option value="">All authors</option></select></label>
+        <label>Tag <select id="vault-filter-tag"><option value="">All tags</option></select></label>
+        <button type="reset">Clear filters</button>
+      </form>
+      <p id="vault-results" role="status"></p>
       <div id="vault-files"></div>
-      <button id="vault-more" type="button" hidden>Load more sermons</button>
+      <button id="vault-more" type="button" hidden>Retry loading more sermons</button>
       <form id="vault-upload" hidden>
         <h2>Add a sermon</h2>
         <div class="entry-fields">
@@ -76,6 +85,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="/sermon-vault.js?v=4"></script>
+  <script type="module" src="/sermon-vault.js?v=5"></script>
 </body>
 </html>

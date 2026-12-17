@@ -7,6 +7,11 @@ const upload = get("vault-upload");
 const more = get("vault-more");
 const status = get("vault-status");
 const items = new Map();
+const filters = get("vault-filters");
+const search = get("vault-search");
+const authorFilter = get("vault-filter-author");
+const tagFilter = get("vault-filter-tag");
+const results = get("vault-results");
 let credential = "";
 let cursor = null;
 let session = 0;
@@ -115,11 +120,44 @@ function entryRow(item) {
   return row;
 }
 
-function renderEntries() {
+function searchKey(text) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+}
+
+function sermonAuthor(item) {
+  return item.author || "Unknown author";
+}
+
+function matchesFilters(item, words, author, tag) {
+  const itemAuthor = searchKey(sermonAuthor(item));
+  const tags = (item.tags ?? []).map(searchKey);
+  const searchable = [searchKey(item.name), itemAuthor, ...tags].join(" ");
+  return (!author || author === itemAuthor) && (!tag || tags.includes(tag)) &&
+    words.every(word => searchable.includes(word));
+}
+
+function fillFilter(select, defaultLabel, values) {
+  const selected = select.value;
+  const options = new Map(values.map(value => [searchKey(value), value]));
+  select.replaceChildren(new Option(defaultLabel, ""),
+    ...[...options].sort((a, b) => a[1].localeCompare(b[1])).map(([key, label]) => new Option(label, key)));
+  select.value = options.has(selected) ? selected : "";
+}
+
+function refreshFilterOptions() {
+  const entries = [...items.values()];
+  fillFilter(authorFilter, "All authors", entries.map(sermonAuthor));
+  fillFilter(tagFilter, "All tags", entries.flatMap(item => item.tags ?? []));
+}
+
+function renderEntries(updateOptions = true) {
+  if (updateOptions) refreshFilterOptions();
+  const words = searchKey(search.value).trim().split(/\s+/).filter(Boolean);
+  const visible = [...items.values()].filter(item => matchesFilters(item, words, authorFilter.value, tagFilter.value));
   const groups = new Map();
-  for (const item of items.values()) {
-    const author = item.author || "Unknown author";
-    const key = author.toLocaleLowerCase();
+  for (const item of visible) {
+    const author = sermonAuthor(item);
+    const key = searchKey(author);
     if (!groups.has(key)) groups.set(key, { author, entries: [] });
     groups.get(key).entries.push(item);
   }
@@ -135,23 +173,56 @@ function renderEntries() {
     return section;
   });
   files.replaceChildren(...sections);
+  if (cursor) {
+    results.textContent = visible.length + " matches so far. " + (more.hidden ? "More sermons are loading." : "Some sermons could not be loaded.");
+  } else if (!items.size) {
+    results.textContent = "No sermons have been added yet.";
+  } else if (!visible.length) {
+    results.textContent = "No sermons match your search and filters.";
+  } else {
+    results.textContent = visible.length + (visible.length === 1 ? " sermon shown" : " sermons shown") + " of " + items.size + ".";
+  }
 }
 
+filters.addEventListener("submit", event => event.preventDefault());
+search.addEventListener("input", () => renderEntries(false));
+authorFilter.addEventListener("change", () => renderEntries(false));
+tagFilter.addEventListener("change", () => renderEntries(false));
+function clearFilters() {
+  search.value = authorFilter.value = tagFilter.value = "";
+}
+filters.addEventListener("reset", event => {
+  event.preventDefault();
+  clearFilters();
+  renderEntries(false);
+});
+
 async function load(currentSession, next = null) {
-  const response = await request(next ? { cursor: next } : {});
-  const result = await response.json();
-  if (currentSession !== session) return;
-  canManage = result.canUpload;
-  for (const item of result.items) {
-    if (!deletedEntries.has(item.id) && !items.has(item.id)) items.set(item.id, item);
+  more.hidden = true;
+  try {
+    do {
+      const response = await request(next ? { cursor: next } : {});
+      const result = await response.json();
+      if (currentSession !== session) return;
+      canManage = result.canUpload;
+      for (const item of result.items) {
+        if (!deletedEntries.has(item.id) && !items.has(item.id)) items.set(item.id, item);
+      }
+      cursor = result.cursor;
+      upload.hidden = !canManage;
+      unlock.hidden = true;
+      library.hidden = false;
+      renderEntries();
+      if (cursor && cursor === next) throw new Error("Could not load all sermons.");
+      next = cursor;
+    } while (next);
+  } catch (error) {
+    if (currentSession === session && cursor) {
+      more.hidden = false;
+      results.textContent = "Some sermons could not be loaded. Search and filters apply to the entries shown.";
+    }
+    throw error;
   }
-  renderEntries();
-  cursor = result.cursor;
-  more.hidden = !cursor;
-  upload.hidden = !result.canUpload;
-  unlock.hidden = true;
-  library.hidden = false;
-  if (!items.size && !cursor) status.textContent = "No sermons have been added yet.";
 }
 
 unlock.onsubmit = event => {
@@ -168,6 +239,8 @@ get("vault-lock").onclick = () => {
   credential = "";
   cursor = null;
   items.clear();
+  clearFilters();
+  results.textContent = "";
   files.replaceChildren();
   upload.reset();
   updateEntryFields();
