@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <title>Sermon vault | AdAI</title>
-  <link rel="stylesheet" href="/sermon-vault.css?v=2">
+  <link rel="stylesheet" href="/sermon-vault.css?v=3">
 </head>
 <body>
   <header><a class="brand" href="/">Ad<span>AI</span></a><a href="/">Back to AdAI</a></header>
@@ -47,6 +47,19 @@
     </section>
     <p id="vault-status" role="status" aria-live="polite"></p>
   </main>
-  <script type="module" src="/sermon-vault.js?v=2"></script>
+  <dialog id="vault-delete-dialog" aria-labelledby="vault-delete-heading">
+    <form id="vault-delete-form">
+      <h2 id="vault-delete-heading">Delete sermon?</h2>
+      <p><strong id="vault-delete-title"></strong> will be permanently removed from the vault.</p>
+      <label for="vault-delete-confirmation">Type <strong>delete</strong> to confirm</label>
+      <input id="vault-delete-confirmation" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <p id="vault-delete-error" role="alert"></p>
+      <div class="actions">
+        <button id="vault-delete-cancel" type="button">Cancel</button>
+        <button id="vault-delete-submit" class="vault-delete" type="submit" disabled>Delete permanently</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="/sermon-vault.js?v=3"></script>
 </body>
 </html>

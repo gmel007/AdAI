@@ -8,7 +8,7 @@ const maxMetadataBytes = 950;
 const reply = (data, status = 200) => Response.json(data, { status, headers });
 
 export async function sermonVault(request, env) {
-  if (!["POST", "PUT"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
+  if (!["POST", "PUT", "DELETE"].includes(request.method)) return reply({ error: "Method not allowed." }, 405);
 
   const url = new URL(request.url);
   if (request.headers.get("Origin") !== url.origin) return reply({ error: "Origin rejected." }, 403);
@@ -17,13 +17,20 @@ export async function sermonVault(request, env) {
   }
 
   try {
-    const access = await checkCredential(request, env, request.method === "PUT" ? "admin" : "vault");
+    const access = await checkCredential(request, env, request.method === "POST" ? "vault" : "admin");
     if (access.status !== 200) return reply({ error: access.status === 429
       ? "Too many attempts. Try again in 15 minutes." : "The access code or key was rejected." }, access.status);
     const { admin } = access;
     if (request.method === "PUT") return await addEntry(request, env.RESOURCES, url);
 
     const id = url.searchParams.get("id");
+    if (request.method === "DELETE") {
+      if (!admin) return reply({ error: "Administrator access is required." }, 403);
+      if (url.searchParams.get("confirmation") !== "delete") return reply({ error: "Type delete to confirm." }, 400);
+      if (!id || !/^[0-9a-f-]{36}$/.test(id)) return reply({ error: "Sermon not found." }, 404);
+      await env.RESOURCES.delete(prefix + id);
+      return reply({ deleted: true });
+    }
     if (id !== null) {
       if (!/^[0-9a-f-]{36}$/.test(id)) return reply({ error: "Sermon not found." }, 404);
       const { value, metadata } = await env.RESOURCES.getWithMetadata(prefix + id, "stream");

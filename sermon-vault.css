@@ -24,3 +24,9 @@ li { display: flex; align-items: center; justify-content: space-between; gap: 12
 #vault-files h3 { margin-bottom: 0; }
 #vault-files ul { margin-top: 0; }
 .sermon-meta { color: #526674; font-size: .9rem; }
+
+.vault-delete { background: #a0232a; border-color: #a0232a; }
+#vault-delete-dialog { width: min(440px, calc(100% - 32px)); border: 1px solid #dce5e8; border-radius: 12px; padding: 24px; }
+#vault-delete-dialog::backdrop { background: #102d4088; }
+#vault-delete-confirmation { width: 100%; }
+#vault-delete-error { color: #a0232a; }

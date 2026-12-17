@@ -10,6 +10,15 @@ const items = new Map();
 let credential = "";
 let cursor = null;
 let session = 0;
+let canManage = false;
+const deletedEntries = new Set();
+const deleteDialog = get("vault-delete-dialog");
+const deleteForm = get("vault-delete-form");
+const deleteInput = get("vault-delete-confirmation");
+const deleteSubmit = get("vault-delete-submit");
+const deleteCancel = get("vault-delete-cancel");
+const deleteError = get("vault-delete-error");
+let selectedForDeletion;
 
 async function request(params = {}, options = {}) {
   const url = new URL("/api/sermons", location.origin);
@@ -76,7 +85,18 @@ function entryRow(item) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   });
-  row.append(details, action);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  actions.append(action);
+  if (canManage) {
+    const remove = document.createElement("button");
+    remove.className = "vault-delete";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", "Delete " + item.name);
+    remove.onclick = () => openDeleteDialog(item);
+    actions.append(remove);
+  }
+  row.append(details, actions);
   return row;
 }
 
@@ -106,7 +126,10 @@ async function load(currentSession, next = null) {
   const response = await request(next ? { cursor: next } : {});
   const result = await response.json();
   if (currentSession !== session) return;
-  for (const item of result.items) items.set(item.id, item);
+  canManage = result.canUpload;
+  for (const item of result.items) {
+    if (!deletedEntries.has(item.id)) items.set(item.id, item);
+  }
   renderEntries();
   cursor = result.cursor;
   more.hidden = !cursor;
@@ -125,6 +148,8 @@ unlock.onsubmit = event => {
 
 get("vault-lock").onclick = () => {
   session++;
+  canManage = false;
+  deletedEntries.clear();
   credential = "";
   cursor = null;
   items.clear();
@@ -183,4 +208,44 @@ upload.onsubmit = event => {
     urlInput.value = "";
     status.textContent = "Sermon added. It may take a moment to appear for other visitors.";
   });
+};
+
+function openDeleteDialog(item) {
+  selectedForDeletion = item;
+  get("vault-delete-title").textContent = item.name;
+  deleteForm.reset();
+  deleteError.textContent = "";
+  deleteSubmit.disabled = true;
+  deleteDialog.showModal();
+  deleteInput.focus();
+}
+
+deleteInput.oninput = () => {
+  deleteSubmit.disabled = deleteInput.value !== "delete";
+};
+deleteCancel.onclick = () => deleteDialog.close();
+deleteDialog.addEventListener("cancel", event => {
+  if (deleteCancel.disabled) event.preventDefault();
+});
+
+deleteForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!selectedForDeletion || deleteInput.value !== "delete" || deleteCancel.disabled) return;
+  const item = selectedForDeletion;
+  deleteSubmit.disabled = deleteCancel.disabled = deleteInput.disabled = true;
+  deleteError.textContent = "";
+  try {
+    await request({ id: item.id, confirmation: deleteInput.value }, { method: "DELETE" });
+    deletedEntries.add(item.id);
+    items.delete(item.id);
+    deleteDialog.close();
+    renderEntries();
+    get("vault-lock").focus();
+    status.textContent = "Deleted “" + item.name + "”.";
+  } catch (error) {
+    deleteError.textContent = error.message;
+  } finally {
+    deleteInput.disabled = deleteCancel.disabled = false;
+    deleteSubmit.disabled = deleteInput.value !== "delete";
+  }
 };
