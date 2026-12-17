@@ -65,6 +65,16 @@ function entryRow(item) {
   const kind = item.kind === "link" ? "Link" : fileSize(item.bytes);
   metadata.textContent = [kind, item.uploader ? "Posted by " + item.uploader : "Uploader unavailable", when].join(" · ");
   details.append(title, metadata);
+  if (item.tags?.length) {
+    const tags = document.createElement("div");
+    tags.className = "sermon-tags";
+    for (const tag of item.tags) {
+      const chip = document.createElement("span");
+      chip.textContent = tag;
+      tags.append(chip);
+    }
+    details.append(tags);
+  }
 
   const action = document.createElement("button");
   action.textContent = item.kind === "link" ? "Open link" : "Download";
@@ -89,6 +99,11 @@ function entryRow(item) {
   actions.className = "actions";
   actions.append(action);
   if (canManage) {
+    const edit = document.createElement("button");
+    edit.textContent = "Edit";
+    edit.setAttribute("aria-label", "Edit " + item.name);
+    edit.onclick = () => openEditDialog(item);
+    actions.append(edit);
     const remove = document.createElement("button");
     remove.className = "vault-delete";
     remove.textContent = "Delete";
@@ -128,7 +143,7 @@ async function load(currentSession, next = null) {
   if (currentSession !== session) return;
   canManage = result.canUpload;
   for (const item of result.items) {
-    if (!deletedEntries.has(item.id)) items.set(item.id, item);
+    if (!deletedEntries.has(item.id) && !items.has(item.id)) items.set(item.id, item);
   }
   renderEntries();
   cursor = result.cursor;
@@ -193,7 +208,7 @@ upload.onsubmit = event => {
   if (!body) return;
   const params = {
     kind, name: titleInput.value.trim() || file?.name,
-    author: authorInput.value.trim(), uploader: uploaderInput.value.trim(),
+    author: authorInput.value.trim(), uploader: uploaderInput.value.trim(), tags: get("vault-tags").value,
   };
   if (kind === "file") params.filename = file.name;
   busy(upload.querySelector("button"), async currentSession => {
@@ -204,6 +219,7 @@ upload.onsubmit = event => {
     items.set(item.id, item);
     renderEntries();
     get("vault-title").value = "";
+    get("vault-tags").value = "";
     fileInput.value = "";
     urlInput.value = "";
     status.textContent = "Sermon added. It may take a moment to appear for other visitors.";
@@ -247,5 +263,70 @@ deleteForm.onsubmit = async event => {
   } finally {
     deleteInput.disabled = deleteCancel.disabled = false;
     deleteSubmit.disabled = deleteInput.value !== "delete";
+  }
+};
+
+const editDialog = get("vault-edit-dialog");
+const editForm = get("vault-edit-form");
+const editTitle = get("vault-edit-title");
+const editAuthor = get("vault-edit-author");
+const editTags = get("vault-edit-tags");
+const editURL = get("vault-edit-url");
+const editSave = get("vault-edit-save");
+const editCancel = get("vault-edit-cancel");
+const editError = get("vault-edit-error");
+let editing;
+
+async function openEditDialog(item) {
+  editing = item;
+  editTitle.value = item.name;
+  editAuthor.value = item.author ?? "";
+  editTags.value = (item.tags ?? []).join(", ");
+  editURL.value = "";
+  const isLink = item.kind === "link";
+  get("vault-edit-link-label").hidden = !isLink;
+  editURL.disabled = !isLink;
+  editURL.required = isLink;
+  editError.textContent = isLink ? "Loading link…" : "";
+  editSave.disabled = isLink;
+  editDialog.showModal();
+  editTitle.focus();
+  if (!isLink) return;
+
+  try {
+    const response = await request({ id: item.id });
+    const { url } = await response.json();
+    if (editing !== item || !editDialog.open) return;
+    editURL.value = url;
+    editError.textContent = "";
+    editSave.disabled = false;
+  } catch (error) {
+    if (editing === item && editDialog.open) editError.textContent = error.message;
+  }
+}
+
+editCancel.onclick = () => editDialog.close();
+editDialog.addEventListener("cancel", event => {
+  if (editCancel.disabled) event.preventDefault();
+});
+editForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!editing || editSave.disabled) return;
+  const item = editing;
+  const params = { id: item.id, name: editTitle.value.trim(), author: editAuthor.value.trim(), tags: editTags.value };
+  editSave.disabled = editCancel.disabled = true;
+  editError.textContent = "";
+  try {
+    const response = await request(params, { method: "PATCH", body: item.kind === "link" ? editURL.value.trim() : undefined });
+    const updated = await response.json();
+    items.set(updated.id, updated);
+    editDialog.close();
+    renderEntries();
+    get("vault-lock").focus();
+    status.textContent = "Saved changes to “" + updated.name + "”.";
+  } catch (error) {
+    editError.textContent = error.message;
+  } finally {
+    editSave.disabled = editCancel.disabled = false;
   }
 };

@@ -30,3 +30,9 @@ li { display: flex; align-items: center; justify-content: space-between; gap: 12
 #vault-delete-dialog::backdrop { background: #102d4088; }
 #vault-delete-confirmation { width: 100%; }
 #vault-delete-error { color: #a0232a; }
+
+#vault-edit-dialog { width: min(480px, calc(100% - 32px)); border: 1px solid #dce5e8; border-radius: 12px; padding: 24px; }
+#vault-edit-dialog::backdrop { background: #102d4088; }
+#vault-edit-dialog input, #vault-tags { display: block; width: 100%; padding: 8px; margin-bottom: 10px; }
+.sermon-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.sermon-tags span { background: #e4f4f0; color: #164b49; border-radius: 12px; padding: 1px 9px; font-size: .82rem; }
