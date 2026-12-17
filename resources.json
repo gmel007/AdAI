@@ -1,0 +1,66 @@
+[
+  {
+    "id": "1",
+    "title": "Your first AI conversation",
+    "role": "Everyone",
+    "type": "Guide",
+    "description": "Learn how to ask useful questions.",
+    "body": "# Start here\nChoose a task you already understand. Tell AI your goal, audience and desired format.\n## Try this\nExplain how to prepare a five-minute devotional for a youth group. Ask me three questions before drafting.\nVerify every factual claim."
+  },
+  {
+    "id": "2",
+    "title": "Sermon preparation assistant",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Develop an outline without outsourcing exegesis.",
+    "body": "Help me explore [passage] in its literary and historical context. Ask about my audience. Identify interpretive questions, distinguish evidence from inference, and suggest an outline. Do not invent quotations or citations. I will verify all references and develop the sermon myself."
+  },
+  {
+    "id": "3",
+    "title": "Church board agenda",
+    "role": "Elders",
+    "type": "Template",
+    "description": "Prepare an organized, mission-focused meeting.",
+    "body": "# Board agenda\n- Opening prayer and devotional\n- Approval of minutes\n- Ministry reports\n- Unfinished business\n- New business\n- Action items, owners and deadlines\n- Closing prayer\nNever upload confidential board matters to a public AI tool."
+  },
+  {
+    "id": "4",
+    "title": "Discipleship follow-up plan",
+    "role": "Church leaders",
+    "type": "Prompt",
+    "description": "Build a practical follow-up process for new members.",
+    "body": "Create a 12-week discipleship follow-up plan for a local Adventist church. Include personal mentoring, Bible study, prayer, fellowship and service. Use fictional examples only. Include weekly goals and responsible roles."
+  },
+  {
+    "id": "5",
+    "title": "AI and confidentiality",
+    "role": "Everyone",
+    "type": "Guide",
+    "description": "Protect member information and pastoral trust.",
+    "body": "# Confidentiality\nDo not enter counseling notes, names, contact details, giving records or sensitive prayer requests into public AI systems. Use fictional or anonymized examples. Follow church policies and applicable privacy law. Human leaders remain accountable."
+  },
+  {
+    "id": "6",
+    "title": "Sabbath School discussion",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "Prepare thoughtful questions for a Bible study group.",
+    "body": "Develop five open-ended discussion questions on [Bible passage] for an adult Sabbath School class. Focus on the text, its context and practical application. Identify references for me to verify. Avoid inventing Ellen White quotations."
+  },
+  {
+    "id": "7",
+    "title": "Ministry communications",
+    "role": "Church leaders",
+    "type": "Prompt",
+    "description": "Draft clear announcements and volunteer messages.",
+    "body": "Draft a concise announcement for [event], including date, location, audience and next step. Use a welcoming tone. Do not invent missing details; mark them for confirmation."
+  },
+  {
+    "id": "8",
+    "title": "Verify AI-generated theology",
+    "role": "Pastors",
+    "type": "Guide",
+    "description": "Check sources before teaching or preaching.",
+    "body": "# Verification checklist\n- Read Scripture in context.\n- Verify original-language claims with reliable tools.\n- Check quotations in their original sources.\n- Consult the official Adventist Fundamental Beliefs where relevant.\n- Distinguish denominational teaching from personal interpretation."
+  }
+]
