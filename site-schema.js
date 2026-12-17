@@ -1,4 +1,5 @@
 export const sections = {
+  "About": { aboutTitle: "Heading", aboutDescription: "Description" },
   "Homepage": {
     heroLabel: "Heading label", heroTitle: "Main headline", heroDescription: "Introduction",
     explore: "Primary button", start: "Secondary button",

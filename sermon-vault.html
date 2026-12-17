@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sermon vault | AdAI</title>
+  <link rel="stylesheet" href="/sermon-vault.css">
+</head>
+<body>
+  <header><a class="brand" href="/">Ad<span>AI</span></a><a href="/">Back to AdAI</a></header>
+  <main>
+    <h1>Sermon vault</h1>
+    <form id="vault-unlock">
+      <label for="vault-password">Vault password or administrator key</label>
+      <div class="actions">
+        <input id="vault-password" type="password" autocomplete="current-password" required>
+        <button type="submit">Unlock vault</button>
+      </div>
+    </form>
+    <section id="vault-library" hidden aria-labelledby="vault-library-title">
+      <div class="actions"><h2 id="vault-library-title">Sermons</h2><button id="vault-lock" type="button">Lock vault</button></div>
+      <ul id="vault-files"></ul>
+      <button id="vault-more" type="button" hidden>Load more sermons</button>
+      <form id="vault-upload" hidden>
+        <label for="vault-file">Upload a sermon</label>
+        <p>PDF, DOCX, Markdown, TXT, MP3, or M4A. Up to 12 MB per file.</p>
+        <div class="actions">
+          <input id="vault-file" type="file" accept=".pdf,.docx,.md,.txt,.mp3,.m4a" required>
+          <button type="submit">Upload</button>
+        </div>
+      </form>
+    </section>
+    <p id="vault-status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="/sermon-vault.js"></script>
+</body>
+</html>

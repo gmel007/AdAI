@@ -29,3 +29,7 @@ body { background: var(--site-background, #f7f9fa); }
   .site-editor-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 45%) minmax(0, 55%); }
   .site-editor-controls { border-right: 0; border-bottom: 1px solid #dce5e8; }
 }
+
+footer .site-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+footer .site-tools .btn, footer .site-tools button { background: transparent; color: #fff; border-color: #8ba4b3; }
+.site-preview-page .site-tools { display: none; }
