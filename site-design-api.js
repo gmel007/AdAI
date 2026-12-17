@@ -1,5 +1,5 @@
 import { normalizeDesign } from "./site-schema.js";
-import { authorized } from "./functions/api/resources.js";
+import { adminConfigured, checkCredential } from "./credential-guard.js";
 
 const key = "site-design-v1";
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -15,8 +15,10 @@ export async function siteDesign(request, env) {
     }
     if (request.method !== "PUT") return reply({ error: "Method not allowed." }, 405);
     if (request.headers.get("Origin") !== new URL(request.url).origin) return reply({ error: "Origin rejected." }, 403);
-    if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 32) return reply({ error: "The administrator key is not configured in Cloudflare." }, 503);
-    if (!await authorized(request, env)) return reply({ error: "The administrator key was rejected." }, 401);
+    if (!adminConfigured(env)) return reply({ error: "The administrator key is not configured in Cloudflare." }, 503);
+    const access = await checkCredential(request, env);
+    if (access.status !== 200) return reply({ error: access.status === 429
+      ? "Too many attempts. Try again in 15 minutes." : "Administrator access denied." }, access.status);
     if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
       return reply({ error: "JSON required." }, 415);
     }

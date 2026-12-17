@@ -1,4 +1,4 @@
-import { authorized } from "./functions/api/resources.js";
+import { checkCredential, vaultConfigured } from "./credential-guard.js";
 
 const prefix = "sermon:v1:";
 const maxBytes = 12 * 1024 * 1024;
@@ -11,20 +11,16 @@ export async function sermonVault(request, env) {
 
   const url = new URL(request.url);
   if (request.headers.get("Origin") !== url.origin) return reply({ error: "Origin rejected." }, 403);
-  if (!env.RESOURCES || !env.SERMON_VAULT_PASSWORD || env.SERMON_VAULT_PASSWORD.length < 32) {
+  if (!env.RESOURCES || !vaultConfigured(env)) {
     return reply({ error: "The Sermon vault password has not been configured." }, 503);
   }
 
   try {
-    const admin = await authorized(request, env);
-    if (request.method === "PUT") {
-      if (!admin) return reply({ error: "A valid administrator key is required for uploads." }, 401);
-      return await upload(request, env.RESOURCES);
-    }
-
-    if (!admin && !await authorized(request, { ADMIN_TOKEN: env.SERMON_VAULT_PASSWORD })) {
-      return reply({ error: "The vault password was rejected." }, 401);
-    }
+    const access = await checkCredential(request, env, request.method === "PUT" ? "admin" : "vault");
+    if (access.status !== 200) return reply({ error: access.status === 429
+      ? "Too many attempts. Try again in 15 minutes." : "The access code or key was rejected." }, access.status);
+    const { admin } = access;
+    if (request.method === "PUT") return await upload(request, env.RESOURCES);
 
     const id = url.searchParams.get("id");
     if (id !== null) {

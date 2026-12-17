@@ -1,3 +1,5 @@
+export { CredentialGuard } from "./credential-guard.js";
+
 import { onRequest } from "./functions/api/resources.js";
 
 import { siteDesign } from "./site-design-api.js";
