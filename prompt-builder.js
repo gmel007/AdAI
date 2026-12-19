@@ -1,3 +1,5 @@
+import { setupPromptCatalog } from "./prompt-catalog-ui.js";
+
 export const templates = {
   announcement: ({ event, details, audience, format }) => `Write a church announcement for ${audience}.
 
@@ -42,6 +44,8 @@ if (form) {
   const copy = document.querySelector("#copy-finished-prompt");
   const status = document.querySelector("#prompt-status");
 
+  const catalog = setupPromptCatalog(form, task, templates);
+
   function resetOutput() {
     output.value = "";
     copy.disabled = true;
@@ -50,7 +54,7 @@ if (form) {
 
   task.addEventListener("change", () => {
     for (const group of form.querySelectorAll("[data-prompt-fields]")) {
-      group.disabled = group.hidden = group.dataset.promptFields !== task.value;
+      group.disabled = group.hidden = !catalog.selectGroup(group);
     }
     resetOutput();
   });
@@ -65,7 +69,7 @@ if (form) {
       missing.focus();
       return;
     }
-    output.value = templates[task.value](values);
+    output.value = catalog.build(values);
     copy.disabled = false;
     status.textContent = "Prompt ready to copy.";
   });

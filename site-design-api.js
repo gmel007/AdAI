@@ -1,17 +1,17 @@
 import { normalizeDesign } from "./site-schema.js";
 import { adminConfigured, checkCredential } from "./credential-guard.js";
 
-const key = "site-design-v1";
+const siteDesignDefaults = { key: "site-design-v1", initial: { text: {}, colors: {}, images: {} }, normalize: normalizeDesign };
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const reply = (data, status = 200) => Response.json(data, { status, headers });
 
-export async function siteDesign(request, env) {
+export async function siteDesign(request, env, { key, initial, normalize } = siteDesignDefaults) {
   if (!env.RESOURCES) return reply({ error: "Publishing storage is unavailable." }, 503);
 
   try {
     if (request.method === "GET") {
       const stored = await env.RESOURCES.get(key, "json");
-      return reply(stored ?? { design: { text: {}, colors: {}, images: {} }, revision: null });
+      return reply(stored ?? { design: initial, revision: null });
     }
     if (request.method !== "PUT") return reply({ error: "Method not allowed." }, 405);
     if (request.headers.get("Origin") !== new URL(request.url).origin) return reply({ error: "Origin rejected." }, 403);
@@ -42,12 +42,12 @@ export async function siteDesign(request, env) {
     try { data = JSON.parse(body + decoder.decode()); } catch {
       return reply({ error: "Invalid design data." }, 400);
     }
-    const design = normalizeDesign(data?.design);
-    if (!design) return reply({ error: "Invalid design fields." }, 400);
+    const design = normalize(data?.design);
+    if (!design) return reply({ error: "Invalid settings." }, 400);
 
     const current = await env.RESOURCES.get(key, "json");
     if ((current?.revision ?? null) !== data.revision) {
-      return reply({ error: "The live design changed. Copy any draft text you want to keep, then reload the published design." }, 409);
+      return reply({ error: "The published settings changed. Copy your draft, then reload the page." }, 409);
     }
     const revision = crypto.randomUUID();
     await env.RESOURCES.put(key, JSON.stringify({ design, revision }));
