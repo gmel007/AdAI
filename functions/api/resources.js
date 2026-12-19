@@ -55,11 +55,40 @@ const previousPrompts = [
     "body": "Draft a concise announcement for [event], including date, location, audience and next step. Use a welcoming tone. Do not invent missing details; mark them for confirmation."
   }
 ];
+previousPrompts.push(...[
+  {
+    "id": "2",
+    "title": "Sermon preparation assistant",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Develop an outline without outsourcing exegesis.",
+    "body": "Help me prepare a sermon on [Bible passage] for [audience and occasion]. Use [Bible translation or pasted text] and these study notes [optional notes]. If the passage or audience is missing, ask for it before drafting.\n\nGive me:\n1. Three observations tied to specific verses, including how the passage fits its immediate context.\n2. Two interpretive questions worth checking. Distinguish what the text explicitly says from your inference.\n3. One possible main idea and a three-part outline that follows the passage.\n4. One application for this audience and a short list of claims I should verify.\n\nKeep it to one page. Do not invent historical details, original-language claims, or quotations. Mark anything you cannot verify."
+  },
+  {
+    "id": "adai-illustrations-generate",
+    "title": "Develop sermon illustrations from the main point",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Generate three illustrations that fit the message and audience.",
+    "body": "Suggest three sermon illustrations for [passage] and this main point [one sentence]. My audience is [audience], and each illustration should take no more than [seconds]. Give me an everyday analogy, a clearly labeled fictional scenario, and an opening question drawn from ordinary life. For each, explain in one sentence how it connects to the main point and give me a natural transition back to the passage. Avoid stereotypes, emotional manipulation, and details from identifiable church members. Do not present invented stories as true or claim that an analogy proves the passage."
+  },
+  {
+    "id": "adai-illustrations-review",
+    "title": "Check and shorten a sermon illustration",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Keep the illustration faithful to the text and safe to tell.",
+    "body": "Review this illustration [paste your draft] for a sermon on [passage]. The point it should clarify is [main point]. My audience is [audience] and I have [seconds] for delivery. Identify any detail that sounds factual but needs a source, any detail that could identify someone, and any point where the analogy distorts the passage. Then give me a shorter spoken version and a one-sentence transition back to the text. Keep the original tone. If a factual claim cannot be verified from the material I supply, mark it [verify] or remove it from the rewrite."
+  }
+]);
+
 function refreshStarterPrompts(library) {
   return library.map(resource => {
-    const previous = previousPrompts.find(starter => starter.id === resource.id);
-    if (!previous || !Object.keys(previous).every(key => resource[key] === previous[key])) return resource;
-    return { ...resource, body: starterResources.find(starter => starter.id === resource.id).body };
+    const matches = previousPrompts.some(starter => starter.id === resource.id &&
+      Object.keys(starter).every(key => resource[key] === starter[key]));
+    if (!matches) return resource;
+    const current = starterResources.find(starter => starter.id === resource.id);
+    return current ? { ...resource, body: current.body, description: current.description } : resource;
   });
 }
 
