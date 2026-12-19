@@ -47,7 +47,7 @@ const recentResourceTags = new Map([
   ["placeit iphone mockups", ["Design and Media","Mockups","Templates"]],
   ["mailchimp", ["Communications","Email Marketing","Church Technology"]],
 ]);
-const tagCategories = [
+const defaultTagCategories = [
   ["AI and Digital Literacy", ["AI Basics","AI Prompts","Responsible AI","Privacy","Source Verification"]],
   ["Bible Study and Theology", ["Bible Study","Biblical Interpretation","Theology","Sabbath School","Discussion Questions"]],
   ["Preaching and Pastoral Ministry", ["Sermon Prep","Sermon Illustrations","Expository Preaching","Pastoral Ministry"]],
@@ -59,6 +59,7 @@ const tagCategories = [
   ["Adventist and Spanish Resources", ["Adventist Resources","Spanish"]],
   ["Tutorials, Templates and Downloads", ["Tutorials","Templates","Downloads","Books","Articles"]],
 ];
+let tagCategories = structuredClone(defaultTagCategories);
 const selectedTags = new Set();
 let tagOptionsKey;
 
@@ -76,6 +77,124 @@ const defaultTopics = [
 
 function tagsFor(resource) {
   return resource.tags ?? starterResourceTags.get(resource.id) ?? recentResourceTags.get(resource.title.trim().toLowerCase()) ?? defaultTopics.filter(([, pattern]) => pattern.test(resource.title)).map(([tag]) => tag);
+}
+
+function validTaxonomy(value) {
+  const validName = name => typeof name === "string" && name === name.trim() && name.length > 0 && name.length <= 40;
+  return Array.isArray(value) && value.length <= 30 && value.every(group =>
+    Array.isArray(group) && group.length === 2 && validName(group[0]) &&
+    Array.isArray(group[1]) && group[1].length <= 40 && group[1].every(name => validName(name) && !name.includes(","))
+  );
+}
+
+function renderTaxonomyEditor() {
+  const editor = $("resource-category-editor");
+  if (!editor) return;
+
+  function notify(message) {
+    $("resource-category-status").textContent = message;
+  }
+
+  function askName(title, current, taken, subtopic = false) {
+    const answer = window.prompt(title, current);
+    if (answer === null) return;
+    const name = answer.trim();
+    if (!name || name.length > 40) {
+      notify("Enter a name between 1 and 40 characters.");
+      return;
+    }
+    if (subtopic && name.includes(",")) {
+      notify("Use a subtopic name without commas.");
+      return;
+    }
+    if (taken.some(existing => existing.toLowerCase() === name.toLowerCase())) {
+      notify("That name is already in use.");
+      return;
+    }
+    return name;
+  }
+
+  function button(label, name, action, disabled = false) {
+    const control = el("button", label);
+    control.type = "button";
+    control.disabled = disabled;
+    control.setAttribute("aria-label", name);
+    control.onclick = () => {
+      action();
+      const next = [...editor.querySelectorAll("button")].find(candidate =>
+        candidate.getAttribute("aria-label") === name && !candidate.disabled);
+      (next ?? $("resource-category-editor-heading")).focus();
+    };
+    return control;
+  }
+
+  function save(message) {
+    persist(false);
+    renderTaxonomyEditor();
+    notify(message);
+  }
+
+  function move(items, from, to, name) {
+    [items[from], items[to]] = [items[to], items[from]];
+    save("Moved " + name + ".");
+  }
+
+  const allTopics = () => tagCategories.flatMap(([, topics]) => topics);
+  editor.replaceChildren();
+  for (const [index, category] of tagCategories.entries()) {
+    const [name, topics] = category;
+    const section = el("section", undefined, "resource-taxonomy-category");
+    section.append(el("h4", name));
+    section.append(
+      button("Rename", "Rename category " + name, () => {
+        const next = askName("Rename category", name, tagCategories.filter(item => item !== category).map(([label]) => label));
+        if (next === undefined || next === name) return;
+        if (selectedTags.delete(categoryKey(name))) selectedTags.add(categoryKey(next));
+        category[0] = next;
+        save("Renamed category to " + next + ".");
+      }),
+      button("Up", "Move category " + name + " up", () => move(tagCategories, index, index - 1, name), index === 0),
+      button("Down", "Move category " + name + " down", () => move(tagCategories, index, index + 1, name), index === tagCategories.length - 1)
+    );
+    const list = el("ol");
+    for (const [topicIndex, topic] of topics.entries()) {
+      const item = el("li", topic);
+      item.append(
+        button("Rename", "Rename subtopic " + topic, () => {
+          const oldKey = tagKey(topic);
+          const next = askName("Rename subtopic", topic, allTopics().filter(value => value !== topic), true);
+          if (next === undefined || next === topic) return;
+          if (selectedTags.delete(oldKey)) selectedTags.add(tagKey(next));
+          library = library.map(resource => {
+            const tags = tagsFor(resource);
+            if (!tags.some(tag => tagKey(tag) === oldKey)) return resource;
+            const renamed = tags.map(tag => tagKey(tag) === oldKey ? next : tag);
+            return { ...resource, tags: [...new Map(renamed.map(tag => [tagKey(tag), tag])).values()] };
+          });
+          const tagField = $("resource-tags-edit");
+          tagField.value = tagField.value.split(',').map(tag => tagKey(tag.trim()) === oldKey ? ' ' + next : tag).join(',').trim();
+          topics[topicIndex] = next;
+          save("Renamed subtopic and updated its resources.");
+        }),
+        button("Up", "Move subtopic " + topic + " up", () => move(topics, topicIndex, topicIndex - 1, topic), topicIndex === 0),
+        button("Down", "Move subtopic " + topic + " down", () => move(topics, topicIndex, topicIndex + 1, topic), topicIndex === topics.length - 1)
+      );
+      list.append(item);
+    }
+    section.append(list, button("Add subtopic", "Add subtopic to " + name, () => {
+      const topic = askName("Add a subtopic to " + name, "", allTopics(), true);
+      if (topic === undefined) return;
+      topics.push(topic);
+      save("Added " + topic + ". Assign it using the Tags field on a resource.");
+    }, topics.length >= 40));
+    editor.append(section);
+  }
+  editor.append(button("Add category", "Add category", () => {
+    const name = askName("Name of the new category", "", tagCategories.map(([label]) => label));
+    if (name === undefined) return;
+    tagCategories.push([name, []]);
+    save("Added " + name + ".");
+  }, tagCategories.length >= 30));
 }
 
 function tagKey(tag) {
@@ -160,7 +279,7 @@ function renderTagFilter() {
     if (!available.has(key)) selectedTags.delete(key);
   }
 
-  const optionsKey = JSON.stringify([...available].sort());
+  const optionsKey = JSON.stringify([groups, [...labels].sort()]);
   const container = $("resource-tag-options");
   if (optionsKey !== tagOptionsKey) {
     tagOptionsKey = optionsKey;
@@ -195,5 +314,5 @@ function renderTagFilter() {
   $("resource-tags-clear").disabled = selected.length === 0;
 }
 
-const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(){try{localStorage.setItem(key,JSON.stringify(library));$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',v,v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile'),b=el('button','Open resource →');b.onclick=()=>read(r);c.append(el('span',r.type+' · '+r.role,'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),b);return c}));if(!found.length)$('results').append(el('p','No matching resources. Try another search.'))}function markdown(s){return window.AdAIBlocks.render(s)}function read(r){current=r;$('reading').replaceChildren(el('span',r.role+' · '+r.type,'tag'),el('h2',r.title),markdown(r.body),tagSummary(r));$('readstatus').textContent='';$('reader').showModal()}function download(name,content,mime){let url=URL.createObjectURL(new Blob([content],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('copy').onclick=async()=>{try{if (!await window.copyAdAIText(current.body)) throw new Error("Clipboard unavailable");$('readstatus').textContent='Copied.'}catch{$('readstatus').textContent='Clipboard unavailable. Download the file instead.'}};$('download').onclick=()=>download(current.title.replace(/[^a-z0-9]+/gi,'-')+'.md',current.body,'text/markdown');function options(id,items){$(id).replaceChildren(...items.map(v=>new Option(v,v)))}if($('admin')){options('role',roles);options('type',types);function editList(){ $('edit').replaceChildren(new Option('New resource',''),...library.map(r=>new Option(r.title,r.id)));fill()}function fill(){let r=library.find(r=>r.id===$('edit').value);$('name').value=r?.title||'';$('role').value=r?.role||'Everyone';$('type').value=r?.type||'Guide';$('desc').value=r?.description||'';$('resource-tags-edit').value=r?tagsFor(r).join(', '):'';$('body').value=r?.body||'';window.AdAIBlocks.mount($('body'))}$('edit').onchange=fill;$('manage').onclick=()=>{editList();$('admin').showModal()};const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);$('save').onclick=()=>{if(!$('name').value.trim()||!$('body').value.trim()){$('status').textContent='Title and content are required.';return}const tags = [...new Map($('resource-tags-edit').value.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => [tag.toLowerCase(), tag])).values()];if(tags.length>12||tags.some(tag=>tag.length>40)){$('status').textContent='Use up to 12 tags of 40 characters each.';return;}let r={tags,id:$('edit').value||uid(),title:$('name').value.trim(),role:$('role').value,type:$('type').value,description:$('desc').value,body:$('body').value};library=[...library.filter(x=>x.id!==r.id),r];persist()};$('remove').onclick=()=>{if($('edit').value&&confirm('Delete this resource locally?')){library=library.filter(r=>r.id!==$('edit').value);persist()}};$('upload').onchange=async()=>{for(let f of $('upload').files){let body=await f.text();library.push({id:uid(),title:body.match(/^#\s+(.+)$/m)?.[1]||f.name.replace(/\.md$/i,''),role:'Everyone',type:'Guide',description:'Imported Markdown resource',body})}persist();$('upload').value=''};$('export').onclick=()=>download('resources.json',JSON.stringify(library,null,2),'application/json');$('reset').onclick=()=>{if(confirm('Discard local edits and reload published resources?')){localStorage.removeItem(key);location.reload()}};} $('resource-tags-clear').onclick=()=>{selectedTags.clear();render()};$('search').oninput=render;(async()=>{try{let res=await fetch('/api/resources',{cache:'no-cache'});if(!res.ok)res=await fetch('/resources.json',{cache:'no-cache'});if(res.ok){let data=await res.json();if(valid(data))library=data}}catch{}try{let saved=JSON.parse(localStorage.getItem(key));if($('admin')&&valid(saved))library=saved}catch{}render()})();
-if($('publish'))$('publish').onclick=async()=>{const token=$('adminToken').value;$('adminToken').value='';if(!token){$('status').textContent='Enter your administrator access key.';return}if(!confirm('Publish this entire library for all visitors?'))return;$('publish').disabled=true;try{const res=await fetch('/admin?api=resources',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(library)});if(!res.ok)throw Error('Publishing failed (HTTP '+res.status+'). Check access key and Cloudflare configuration.');localStorage.removeItem(key);$('status').textContent='Published. Changes may take up to a minute to reach all visitors.'}catch(e){$('status').textContent=e.message}finally{$('publish').disabled=false}};
+const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true){try{localStorage.setItem(key,JSON.stringify({ resources: library, taxonomy: tagCategories }));$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',v,v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile'),b=el('button','Open resource →');b.onclick=()=>read(r);c.append(el('span',r.type+' · '+r.role,'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),b);return c}));if(!found.length)$('results').append(el('p','No matching resources. Try another search.'))}function markdown(s){return window.AdAIBlocks.render(s)}function read(r){current=r;$('reading').replaceChildren(el('span',r.role+' · '+r.type,'tag'),el('h2',r.title),markdown(r.body),tagSummary(r));$('readstatus').textContent='';$('reader').showModal()}function download(name,content,mime){let url=URL.createObjectURL(new Blob([content],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('copy').onclick=async()=>{try{if (!await window.copyAdAIText(current.body)) throw new Error("Clipboard unavailable");$('readstatus').textContent='Copied.'}catch{$('readstatus').textContent='Clipboard unavailable. Download the file instead.'}};$('download').onclick=()=>download(current.title.replace(/[^a-z0-9]+/gi,'-')+'.md',current.body,'text/markdown');function options(id,items){$(id).replaceChildren(...items.map(v=>new Option(v,v)))}if($('admin')){options('role',roles);options('type',types);function editList(){ $('edit').replaceChildren(new Option('New resource',''),...library.map(r=>new Option(r.title,r.id)));fill()}function fill(){let r=library.find(r=>r.id===$('edit').value);$('name').value=r?.title||'';$('role').value=r?.role||'Everyone';$('type').value=r?.type||'Guide';$('desc').value=r?.description||'';$('resource-tags-edit').value=r?tagsFor(r).join(', '):'';$('body').value=r?.body||'';window.AdAIBlocks.mount($('body'))}$('edit').onchange=fill;$('manage').onclick=()=>{editList();renderTaxonomyEditor();$('admin').showModal()};const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);$('save').onclick=()=>{if(!$('name').value.trim()||!$('body').value.trim()){$('status').textContent='Title and content are required.';return}const tags = [...new Map($('resource-tags-edit').value.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => [tag.toLowerCase(), tag])).values()];if(tags.length>12||tags.some(tag=>tag.length>40)){$('status').textContent='Use up to 12 tags of 40 characters each.';return;}let r={tags,id:$('edit').value||uid(),title:$('name').value.trim(),role:$('role').value,type:$('type').value,description:$('desc').value,body:$('body').value};library=[...library.filter(x=>x.id!==r.id),r];persist()};$('remove').onclick=()=>{if($('edit').value&&confirm('Delete this resource locally?')){library=library.filter(r=>r.id!==$('edit').value);persist()}};$('upload').onchange=async()=>{for(let f of $('upload').files){let body=await f.text();library.push({id:uid(),title:body.match(/^#\s+(.+)$/m)?.[1]||f.name.replace(/\.md$/i,''),role:'Everyone',type:'Guide',description:'Imported Markdown resource',body})}persist();$('upload').value=''};$('export').onclick=()=>download('resources.json',JSON.stringify(library,null,2),'application/json');$('reset').onclick=()=>{if(confirm('Discard local edits and reload published resources?')){localStorage.removeItem(key);location.reload()}};} $('resource-tags-clear').onclick=()=>{selectedTags.clear();render()};$('search').oninput=render;(async()=>{try{let res=await fetch('/api/resources?include=taxonomy',{cache:'no-cache'});if(!res.ok)res=await fetch('/resources.json',{cache:'no-cache'});if(res.ok){let data=await res.json();if(valid(data))library=data;else if(valid(data?.resources)){library=data.resources;if(validTaxonomy(data.taxonomy))tagCategories=data.taxonomy}}}catch{}try{let saved=JSON.parse(localStorage.getItem(key));if($('admin')&&valid(saved))library=saved;else if($('admin')&&valid(saved?.resources)){library=saved.resources;if(validTaxonomy(saved.taxonomy))tagCategories=saved.taxonomy}}catch{}render()})();
+if($('publish'))$('publish').onclick=async()=>{const token=$('adminToken').value;$('adminToken').value='';if(!token){$('status').textContent='Enter your administrator access key.';return}if(!confirm('Publish this entire library for all visitors?'))return;$('publish').disabled=true;try{const res=await fetch('/admin?api=resources',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({resources:library,taxonomy:tagCategories})});if(!res.ok)throw Error('Publishing failed (HTTP '+res.status+'). Check access key and Cloudflare configuration.');localStorage.removeItem(key);$('status').textContent='Published. Changes may take up to a minute to reach all visitors.'}catch(e){$('status').textContent=e.message}finally{$('publish').disabled=false}};
