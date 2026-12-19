@@ -26,6 +26,7 @@ const form = typeof document === "undefined" ? null : document.querySelector("#p
 if (form) {
   const task = document.querySelector("#prompt-task");
   const output = document.querySelector("#finished-prompt");
+  const build = form.querySelector("button[type=submit]");
   const copy = document.querySelector("#copy-finished-prompt");
   const status = document.querySelector("#prompt-status");
 
@@ -66,4 +67,5 @@ if (form) {
       status.textContent = "Prompt selected. Use your device’s copy command.";
     }
   });
+  build.disabled = false;
 }
