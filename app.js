@@ -1,3 +1,24 @@
+const starterResourceTags = new Map([
+  ["1", ["AI Basics","Tutorials"]],
+  ["2", ["Sermon Prep","Bible Study","Expository Preaching","AI Prompts"]],
+  ["3", ["Church Leadership","Board Meetings","Meeting Agendas","AI Prompts"]],
+  ["4", ["Discipleship","New Member Follow-Up","Church Leadership","AI Prompts"]],
+  ["5", ["Responsible AI","Privacy","Pastoral Ministry"]],
+  ["6", ["Bible Study","Sabbath School","Discussion Questions","AI Prompts"]],
+  ["7", ["Communications","Announcements","Volunteer Coordination","AI Prompts"]],
+  ["8", ["Responsible AI","Bible Study","Source Verification","Theology","AI Prompts"]],
+  ["adai-study-passage", ["Bible Study","Biblical Interpretation","AI Prompts"]],
+  ["adai-study-adventist", ["Bible Study","Theology","Adventist Resources","AI Prompts"]],
+  ["adai-illustrations-generate", ["Sermon Prep","Sermon Illustrations","Expository Preaching","AI Prompts"]],
+  ["adai-illustrations-review", ["Sermon Prep","Sermon Illustrations","Responsible AI","AI Prompts"]],
+  ["adai-events-sabbath", ["Sabbath","Fellowship","Event Planning","AI Prompts"]],
+  ["adai-events-outreach", ["Outreach","Event Planning","Volunteer Coordination","AI Prompts"]],
+  ["adai-youth-pathfinder", ["Youth Ministry","Pathfinders","Bible Study","Lesson Planning","AI Prompts"]],
+  ["adai-es-sermon", ["Spanish","Sermon Prep","Expository Preaching","Bible Study","AI Prompts"]],
+  ["adai-es-sabbath", ["Spanish","Sabbath School","Bible Study","Discussion Questions","AI Prompts"]],
+  ["adai-es-youth", ["Spanish","Youth Ministry","Pathfinders","Bible Study","Lesson Planning","AI Prompts"]],
+]);
+
 const recentResourceTags = new Map([
   ["adventist media exchange", ["Adventist Resources","Communications","Design and Media","Photography"]],
   ["adventist connect — frame site upgrade", ["Adventist Resources","Church Websites","Church Technology"]],
@@ -42,7 +63,7 @@ const defaultTopics = [
 ];
 
 function tagsFor(resource) {
-  return resource.tags ?? recentResourceTags.get(resource.title.trim().toLowerCase()) ?? defaultTopics.filter(([, pattern]) => pattern.test(resource.title)).map(([tag]) => tag);
+  return resource.tags ?? starterResourceTags.get(resource.id) ?? recentResourceTags.get(resource.title.trim().toLowerCase()) ?? defaultTopics.filter(([, pattern]) => pattern.test(resource.title)).map(([tag]) => tag);
 }
 
 function tagSummary(resource) {
