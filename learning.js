@@ -36,7 +36,7 @@ function paragraph(text) {
 }
 
 function content(body) {
-  return window.markdown ? window.markdown(body) : paragraph(body);
+  return window.AdAIBlocks.render(body);
 }
 
 function showPosts() {
@@ -112,6 +112,7 @@ function openEditor(post = null) {
     requestId: source.requestId,
   };
   for (const key of fields) get("learning-" + key).value = source[key] ?? defaults[key];
+  window.AdAIBlocks.mount(get("learning-body"));
   status.textContent = "";
   showDraft();
   if (reader.open) reader.close();

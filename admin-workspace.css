@@ -1,0 +1,14 @@
+.adai-admin-workspace { background: #eef3f5; }
+.adai-admin-workspace .admin-command { background: #fff; border-bottom: 1px solid #d2dfe4; padding: 26px 24px; }
+.adai-admin-workspace .admin-command h1 { font-size: clamp(30px,5vw,48px); letter-spacing: -1px; margin: 0 0 16px; }
+.adai-admin-workspace .admin-tools, .adai-block-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adai-admin-workspace dialog { background: #fff; border-radius: 12px; }
+.adai-block-editor { display: grid; gap: 10px; margin: 8px 0 16px; }
+.adai-editor-block, .adai-admin-workspace #prompt-admin-fields fieldset { background: #f5f9fa; border: 1px solid #d4e2e7; border-radius: 10px; padding: 12px; margin: 12px 0; min-width: 0; }
+.adai-editor-block legend { font-weight: 700; padding-inline: 6px; }
+.adai-editor-block label { display: block; margin-top: 8px; }
+.adai-editor-block :is(input,textarea), .adai-block-toolbar select { display: block; width: 100%; font: inherit; padding: 8px 10px; border: 1px solid #9bb0b5; border-radius: 8px; }
+.adai-block-toolbar select { width: auto; }
+.adai-block-toolbar button { font-size: 0.9rem; padding: 6px 10px; }
+.adai-admin-workspace [hidden] { display: none !important; }
+.adai-admin-workspace button:disabled { opacity: .55; cursor: default; }

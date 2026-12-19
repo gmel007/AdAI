@@ -30,6 +30,8 @@ export const colors = {
 };
 
 export const images = { logo: "Logo", hero: "Homepage photo", ethics: "Responsible AI photo" };
+export const homeBlocks = { hero: "Welcome banner", start: "Start Here", ethics: "Responsible AI" };
+
 export const textKeys = Object.values(sections).flatMap(Object.keys);
 
 export function normalizeDesign(input) {
@@ -52,5 +54,11 @@ export function normalizeDesign(input) {
     }
   }
 
+  if (input.layout !== undefined) {
+    const ids = Object.keys(homeBlocks);
+    if (!Array.isArray(input.layout) || input.layout.length !== ids.length ||
+        new Set(input.layout).size !== ids.length || input.layout.some(id => !Object.hasOwn(homeBlocks, id))) return null;
+    design.layout = [...input.layout];
+  }
   return design;
 }

@@ -1,4 +1,4 @@
-import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=learning1";
+import { sections, colors, images, normalizeDesign, homeBlocks } from "./site-schema.js?v=blocks1";
 
 const fields = Object.fromEntries([...document.querySelectorAll("[data-site-text]")]
   .map(element => [element.dataset.siteText, element]));
@@ -9,6 +9,14 @@ const storageKey = "adai-site-design-draft";
 const isPreview = new URLSearchParams(location.search).get("design-preview") === "1";
 
 function apply(design) {
+  const canvas = document.getElementById("home-blocks");
+  if (canvas) {
+    const blocks = new Map([...canvas.children].map(block => [block.id || "hero", block]));
+    for (const id of design.layout ?? Object.keys(homeBlocks)) {
+      const block = blocks.get(id);
+      if (block) canvas.append(block);
+    }
+  }
   for (const [key, element] of Object.entries(fields)) {
     const value = design.text[key] ?? defaults[key];
     if (element.hasAttribute("data-multiline")) {
@@ -124,8 +132,41 @@ function initialize() {
     container.append(label, input);
   }
 
+  function renderHomeOrder() {
+    const layout = group("Home page blocks");
+    const order = draft.layout ?? Object.keys(homeBlocks);
+    const list = document.createElement("ol");
+    function paint() {
+      list.replaceChildren();
+      order.forEach((id, index) => {
+        const row = document.createElement("li");
+        row.append(document.createTextNode(homeBlocks[id] + " "));
+        for (const [label, offset] of [["Move up", -1], ["Move down", 1]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.setAttribute("aria-label", label + " " + homeBlocks[id]);
+          button.disabled = !order[index + offset];
+          button.onclick = () => {
+            [order[index], order[index + offset]] = [order[index + offset], order[index]];
+            draft.layout = [...order];
+            remember();
+            paint();
+            list.children[index + offset].querySelector("button:not(:disabled)")?.focus();
+          };
+          row.append(button);
+        }
+        list.append(row);
+      });
+    }
+    layout.append(list);
+    layout.open = true;
+    paint();
+  }
+
   function renderControls() {
     controls.replaceChildren();
+    renderHomeOrder();
     for (const [section, entries] of Object.entries(sections)) {
       const container = group(section);
       container.open = section === "Homepage";
