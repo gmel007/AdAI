@@ -41,6 +41,7 @@ function apply(design) {
   }
   for (const key of Object.keys(images)) {
     const image = document.querySelector('[data-site-image="' + key + '"]');
+    if (!image) continue;
     image.hidden = !design.images[key];
     if (design.images[key]) image.src = design.images[key];
     else image.removeAttribute("src");
@@ -88,6 +89,8 @@ function initialize() {
       // The bundled page is the public fallback.
     }
   }
+
+  if (!dialog) return;
 
   function preview() {
     frame.contentWindow?.postMessage({ type: "adai:preview", design: draft }, location.origin);
@@ -196,10 +199,11 @@ function initialize() {
     renderControls();
     status.textContent = ready ? "Preview changes here before publishing." : "Publishing storage is unavailable. You can still preview a draft.";
     if (!dialog.open) dialog.showModal();
-    if (!frame.getAttribute("src")) frame.src = "/?design-preview=1";
+    if (!frame.getAttribute("src")) frame.src = "/site-preview?design-preview=1";
     frame.onload = preview;
     preview();
   };
+  if (new URLSearchParams(location.search).get("edit") === "1") document.querySelector("#edit-site").click();
   document.querySelector("#site-close").onclick = () => { if (!publishButton.disabled && !pendingImages) dialog.close(); };
   dialog.addEventListener("cancel", event => {
     if (publishButton.disabled || pendingImages) event.preventDefault();
