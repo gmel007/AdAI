@@ -65,11 +65,11 @@
     <div class="prompt-layout">
       <form id="prompt-form">
         <label for="prompt-task">What are you working on?</label>
-        <select id="prompt-task"><option value="announcement">Write an announcement</option><option value="discussion">Prepare discussion questions</option><option value="agenda">Outline a meeting agenda</option></select>
+        <select id="prompt-task"><option value="announcement">Write an announcement</option><option value="discussion">Prepare discussion questions</option><option value="agenda">Outline a meeting agenda</option><option value="sermon">Prepare a sermon</option><option value="lesson">Plan a Bible study or lesson</option><option value="outreach">Plan an outreach event</option><option value="volunteer">Recruit volunteers</option></select>
         <fieldset data-prompt-fields="announcement"><legend>Announcement details</legend><label for="prompt-announcement-event">Event or announcement</label><input type="text" id="prompt-announcement-event" name="event" required maxlength="240" placeholder="What are you announcing?">
 <label for="prompt-announcement-details">Key details</label><textarea id="prompt-announcement-details" name="details" required rows="3" maxlength="2000" placeholder="Add the date, time, location, and how to sign up, if applicable."></textarea>
 <label for="prompt-announcement-audience">Who it’s for</label><input type="text" id="prompt-announcement-audience" name="audience" required maxlength="240" placeholder="Examples: church members, parents, volunteers">
-<label for="prompt-announcement-format">Where it will appear</label><select id="prompt-announcement-format" name="format" required><option>Church bulletin</option><option>Text message</option><option>Email</option><option>Spoken announcement</option></select></fieldset>
+<label for="prompt-announcement-format">Where it will appear</label><select id="prompt-announcement-format" name="format" required><option>Church bulletin</option><option>Website</option><option>Text message</option><option>Email</option><option>Spoken announcement</option></select></fieldset>
 <fieldset data-prompt-fields="discussion" hidden disabled><legend>Discussion details</legend><label for="prompt-discussion-topic">Bible passage or topic</label><input type="text" id="prompt-discussion-topic" name="topic" required maxlength="240" placeholder="Example: Luke 10:25–37">
 <label for="prompt-discussion-audience">Discussion group</label><input type="text" id="prompt-discussion-audience" name="audience" required maxlength="240" placeholder="Examples: adult Sabbath School, teens, small group">
 <label for="prompt-discussion-goal">What should the group explore?</label><textarea id="prompt-discussion-goal" name="goal" rows="3" maxlength="2000" placeholder="Optional focus or question"></textarea>
@@ -78,6 +78,42 @@
 <label for="prompt-agenda-minutes">Meeting length</label><select id="prompt-agenda-minutes" name="minutes" required><option>60 minutes</option><option>30 minutes</option><option>45 minutes</option><option>75 minutes</option><option>90 minutes</option></select>
 <label for="prompt-agenda-topics">Topics and decisions</label><textarea id="prompt-agenda-topics" name="topics" required rows="3" maxlength="2000" placeholder="List the items to discuss and indicate which need a decision."></textarea>
 <label for="prompt-agenda-priority">Time-sensitive items</label><input type="text" id="prompt-agenda-priority" name="priority" maxlength="240" placeholder="Optional deadlines or priorities"></fieldset>
+        <fieldset data-prompt-fields="sermon" hidden disabled>
+          <legend>Prepare a sermon</legend>
+          <label for="prompt-sermon-passage">Bible passage</label>
+          <input id="prompt-sermon-passage" name="passage" type="text" maxlength="240" placeholder="e.g., Mark 2:1–12" required>
+          <label for="prompt-sermon-audience">Congregation or audience</label>
+          <input id="prompt-sermon-audience" name="audience" type="text" maxlength="240" placeholder="e.g., a mixed-age congregation" required>
+          <label for="prompt-sermon-focus">Preparation focus</label>
+          <input id="prompt-sermon-focus" name="focus" type="text" maxlength="240" placeholder="e.g., questions about the text or possible outline">
+        </fieldset>
+        <fieldset data-prompt-fields="lesson" hidden disabled>
+          <legend>Plan a Bible study or lesson</legend>
+          <label for="prompt-lesson-topic">Passage or lesson topic</label>
+          <input id="prompt-lesson-topic" name="topic" type="text" maxlength="240" placeholder="e.g., Luke 10:25–37" required>
+          <label for="prompt-lesson-audience">Group or age range</label>
+          <input id="prompt-lesson-audience" name="audience" type="text" maxlength="240" placeholder="e.g., teens or adults" required>
+          <label for="prompt-lesson-time">Time available</label>
+          <input id="prompt-lesson-time" name="time" type="text" maxlength="240" placeholder="e.g., 35 minutes" required>
+        </fieldset>
+        <fieldset data-prompt-fields="outreach" hidden disabled>
+          <legend>Plan an outreach event</legend>
+          <label for="prompt-outreach-event">Outreach idea</label>
+          <input id="prompt-outreach-event" name="event" type="text" maxlength="240" placeholder="e.g., neighborhood food drive" required>
+          <label for="prompt-outreach-audience">Who it will serve</label>
+          <input id="prompt-outreach-audience" name="audience" type="text" maxlength="240" placeholder="e.g., families in our neighborhood" required>
+          <label for="prompt-outreach-details">Date, team, or budget constraints</label>
+          <input id="prompt-outreach-details" name="details" type="text" maxlength="240" placeholder="Share whatever is already decided">
+        </fieldset>
+        <fieldset data-prompt-fields="volunteer" hidden disabled>
+          <legend>Recruit volunteers</legend>
+          <label for="prompt-volunteer-role">Volunteer role or event</label>
+          <input id="prompt-volunteer-role" name="role" type="text" maxlength="240" placeholder="e.g., welcome team" required>
+          <label for="prompt-volunteer-commitment">Time commitment and responsibilities</label>
+          <input id="prompt-volunteer-commitment" name="commitment" type="text" maxlength="240" placeholder="e.g., one Sabbath each month" required>
+          <label for="prompt-volunteer-signup">How people can sign up</label>
+          <input id="prompt-volunteer-signup" name="signup" type="text" maxlength="240" placeholder="e.g., use the signup form" required>
+        </fieldset>
         <button type="submit" class="primary" disabled>Build prompt</button>
       </form>
       <div class="prompt-output">
@@ -166,4 +202,4 @@
     <p id="learning-status" role="status"></p>
   </form>
 </dialog>
-<script type="module" src="/prompt-builder.js"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script></body></html>
+<script type="module" src="/prompt-builder.js?v=tasks2"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script></body></html>

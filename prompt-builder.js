@@ -6,7 +6,7 @@ Details to preserve:
 ${details}
 Format: ${format}
 
-Use a warm, clear tone and match the length to the format. Make the reader’s next step easy to find. Keep all supplied dates, times, locations, and signup instructions accurate. Flag any essential missing details for me to confirm.`,
+Use a warm, clear tone and match the length to the format.${format === "Website" ? " Provide a short headline and scannable event details." : ""} Make the reader’s next step easy to find. Keep all supplied dates, times, locations, and signup instructions accurate. Flag any essential missing details for me to confirm.`,
   discussion: ({ topic, audience, goal, count }) => `Prepare ${count} open-ended discussion questions for ${audience}.
 
 Bible passage or topic: ${topic}
@@ -20,6 +20,18 @@ ${topics}
 Time-sensitive items: ${priority || "No additional priorities supplied."}
 
 Leave time for opening prayer and a closing action review. Allocate time to each item so the total fits the meeting. Label each item as an update, discussion, or decision based on the details provided. Include blank spaces for action owners and deadlines, and list any questions I need to resolve before the meeting.`,
+  sermon: ({ passage, audience, focus = "Not specified" }) => `Help me prepare to preach on ${passage} for ${audience}.
+Preparation focus: ${focus || "Not specified"}
+Start with observations grounded in specific verses. Identify interpretive questions and distinguish what the passage says from your suggestions. Offer a possible outline I can revise. Flag claims, quotations, and illustrations I need to verify.`,
+  lesson: ({ topic, audience, time }) => `Plan a ${time} Bible study on ${topic} for ${audience}.
+Include an opening activity, time to read the passage, a guided discussion, and one practical application. Give each part an estimated duration. Keep the format easy to lead and identify claims or Bible references I should check.`,
+  outreach: ({ event, audience, details = "Not specified" }) => `Create a practical outreach plan for ${event} that serves ${audience}.
+Known constraints: ${details || "Not specified"}
+Suggest preparation steps, materials, volunteer roles, a day-of schedule, and follow-up. Flag missing decisions instead of guessing dates, costs, or commitments.`,
+  volunteer: ({ role, commitment, signup }) => `Write a warm invitation to volunteer for ${role}.
+Responsibilities and commitment: ${commitment}
+Signup instructions: ${signup}
+Explain why the role matters, what a volunteer can expect, and the next step. Keep the ask clear and easy to decline. Use only the signup details provided.`,
 };
 
 const form = typeof document === "undefined" ? null : document.querySelector("#prompt-form");
