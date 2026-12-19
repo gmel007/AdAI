@@ -88,6 +88,41 @@ function initialize() {
   let revision = null;
   let ready = false;
   let pendingImages = 0;
+  const undoButton = document.querySelector("#site-undo");
+  const redoButton = document.querySelector("#site-redo");
+  const undoStack = [];
+  const redoStack = [];
+  let lastDraft;
+  let editGroup;
+  let editedAt = 0;
+
+  function updateHistoryButtons() {
+    const busy = publishButton.disabled || pendingImages > 0;
+    undoButton.disabled = busy || undoStack.length === 0;
+    redoButton.disabled = busy || redoStack.length === 0;
+  }
+
+  function resetHistory() {
+    undoStack.length = redoStack.length = 0;
+    lastDraft = structuredClone(draft);
+    editGroup = undefined;
+    updateHistoryButtons();
+  }
+
+  function restoreHistory(from, to, message) {
+    if (publishButton.disabled || pendingImages || !from.length) return;
+    to.push(lastDraft);
+    lastDraft = from.pop();
+    draft = structuredClone(lastDraft);
+    editGroup = undefined;
+    renderControls();
+    saveDraft();
+    if (status.textContent === "Draft saved in this browser.") status.textContent = message;
+    updateHistoryButtons();
+  }
+
+  undoButton.onclick = () => restoreHistory(undoStack, redoStack, "Change undone.");
+  redoButton.onclick = () => restoreHistory(redoStack, undoStack, "Change redone.");
 
   const loaded = loadPublished();
   async function loadPublished() {
@@ -112,7 +147,21 @@ function initialize() {
     frame.contentWindow?.postMessage({ type: "adai:preview", design: draft, newId }, location.origin);
   }
 
-  function remember(refresh = true, newId) {
+  function remember(refresh = true, newId, group) {
+    const now = Date.now();
+    if (!group || group !== editGroup || now - editedAt > 750) {
+      undoStack.push(lastDraft);
+      if (undoStack.length > 50) undoStack.shift();
+    }
+    lastDraft = structuredClone(draft);
+    redoStack.length = 0;
+    editGroup = group;
+    editedAt = now;
+    updateHistoryButtons();
+    saveDraft(refresh, newId);
+  }
+
+  function saveDraft(refresh = true, newId) {
     if (refresh) preview(newId);
     try {
       localStorage.setItem(storageKey, JSON.stringify({ design: draft, revision: draftRevision }));
@@ -133,7 +182,7 @@ function initialize() {
       draft.text[key] = value;
       const control = document.getElementById("design-" + key);
       if (control) control.value = value;
-      remember(false);
+      remember(false, undefined, JSON.stringify([action, id, key]));
       return;
     }
     if (action === "custom") {
@@ -143,7 +192,7 @@ function initialize() {
       else if (key === "url" && value.length <= 500 && (!value || safeBlockUrl(value, block.type === "image"))) block.url = value;
       else return;
       renderHomeOrderControls();
-      remember(false);
+      remember(false, undefined, JSON.stringify([action, id, key]));
       return;
     }
     if (action === "section-text") {
@@ -151,7 +200,7 @@ function initialize() {
       if (block && homeSectionFields[block.template].includes(key) &&
           typeof value === "string" && value.length <= 800) {
         block.fields[key] = value;
-        remember(false);
+        remember(false, undefined, JSON.stringify([action, id, key]));
       }
       return;
     }
@@ -240,7 +289,7 @@ function initialize() {
         labelField(container, title, input, "design-" + key);
         input.addEventListener("input", () => {
           draft.text[key] = input.value;
-          remember();
+          remember(true, undefined, "text:" + key);
         });
       }
     }
@@ -252,7 +301,7 @@ function initialize() {
       labelField(palette, title, input, "color-" + key);
       input.addEventListener("input", () => {
         draft.colors[key] = input.value;
-        remember();
+        remember(true, undefined, "color:" + key);
       });
     }
     const media = group("Images");
@@ -269,6 +318,7 @@ function initialize() {
         if (!file) return;
         input.disabled = remove.disabled = true;
         pendingImages++;
+        updateHistoryButtons();
         try {
           draft.images[key] = await encodeImage(file, key === "logo" ? 400 : 1400);
           remember();
@@ -276,6 +326,7 @@ function initialize() {
           status.textContent = error.message;
         } finally {
           pendingImages--;
+          updateHistoryButtons();
           input.value = "";
           input.disabled = remove.disabled = false;
         }
@@ -299,6 +350,7 @@ function initialize() {
         draftRevision = saved.revision;
       }
     } catch {}
+    resetHistory();
     renderControls();
     status.textContent = ready ? "Preview changes here before publishing." : "Publishing storage is unavailable. You can still preview a draft.";
     if (!dialog.open) dialog.showModal();
@@ -319,6 +371,7 @@ function initialize() {
     draft = structuredClone(published);
     draftRevision = revision;
     try { localStorage.removeItem(storageKey); } catch {}
+    resetHistory();
     renderControls();
     preview();
     status.textContent = "Showing the published design.";
@@ -332,6 +385,7 @@ function initialize() {
     const token = tokenField.value;
     tokenField.value = "";
     publishButton.disabled = true;
+    updateHistoryButtons();
     controls.inert = true;
     status.textContent = "Publishing…";
     try {
@@ -345,6 +399,7 @@ function initialize() {
       published = structuredClone(draft);
       draftRevision = revision = result.revision;
       apply(published);
+      resetHistory();
       try { localStorage.removeItem(storageKey); } catch {}
       status.textContent = "Published. Visitors will see the update as Cloudflare refreshes its caches.";
     } catch (error) {
@@ -352,6 +407,7 @@ function initialize() {
     } finally {
       controls.inert = false;
       publishButton.disabled = false;
+      updateHistoryButtons();
     }
   };
 }

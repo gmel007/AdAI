@@ -9,7 +9,7 @@ body { background: var(--site-background, #f7f9fa); }
 .band { background: var(--site-band, #eaf2f3); }
 #site-editor { width: min(1440px, 98vw); height: 94dvh; max-height: 94dvh; padding: 0; }
 .site-editor-shell { height: 100%; display: flex; flex-direction: column; }
-.site-editor-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #dce5e8; }
+.site-editor-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #dce5e8; }
 .site-editor-bar h2 { margin: 0; font-size: 24px; }
 .site-editor-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); min-height: 0; flex: 1; }
 .site-editor-controls { overflow: auto; padding: 16px; border-right: 1px solid #dce5e8; }
@@ -53,3 +53,6 @@ footer .site-tools .btn, footer .site-tools button { background: transparent; co
 .footer-contact p { margin: 0 0 6px; }
 .footer-contact a:not([hidden]) { display: block; width: fit-content; overflow-wrap: anywhere; }
 .site-preview-page #edit-learning-post { display: none; }
+
+.site-history { display: flex; gap: 6px; margin-inline-end: auto; }
+.site-history button { min-height: 44px; }
