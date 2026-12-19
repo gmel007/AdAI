@@ -31,6 +31,39 @@
     }
   }
 
+
+  function shoppingList(kit) {
+    const heading = kit.querySelector("h5").textContent.trim();
+    const rows = [["Gear", "Estimated price (USD)", "Product link"]];
+    let total = 0;
+    for (const input of kit.querySelectorAll("[data-av-item]")) {
+      if (input.checked) continue;
+      const cents = Number(input.dataset.price);
+      const item = input.closest(".av-budget-item");
+      const link = item.querySelector("a");
+      const name = (link?.textContent ?? item.querySelector("span").textContent.replace(/ · \$[\d,.]+$/, "")).trim();
+      rows.push([name, (cents / 100).toFixed(2), link?.href ?? ""]);
+      total += cents;
+    }
+    rows.push(["Estimated total", (total / 100).toFixed(2), ""]);
+    rows.push(["Setup: " + heading, "", ""]);
+    rows.push(["Prices are estimates before tax, shipping, installation, or licensing. Allowances have no product link.", "", ""]);
+    return rows.map(row => row.map(cell => '"' + cell.replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  }
+
+  function downloadShoppingList(kit) {
+    const budget = kit.querySelector("h5").textContent.match(/\$([\d,]+)/)?.[1].replaceAll(",", "");
+    const file = new Blob(["\uFEFF", shoppingList(kit)], { type: "text/csv;charset=utf-8" });
+    const objectURL = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = objectURL;
+    link.download = "adai-av-shopping-list" + (budget ? "-under-" + budget : "") + ".csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
+  }
+
   function update() {
     try { localStorage.setItem(storageKey, JSON.stringify([...owned])); } catch {}
     render();
@@ -52,6 +85,9 @@
   for (const kit of kits) {
     kit.querySelector("[data-av-original]").hidden = true;
     kit.querySelector("[data-av-result]").hidden = false;
+    const download = kit.querySelector("[data-av-download]");
+    download.addEventListener("click", () => downloadShoppingList(kit));
+    download.hidden = false;
   }
   controls.hidden = false;
 })();
