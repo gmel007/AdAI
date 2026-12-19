@@ -1,5 +1,6 @@
 import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=layout2";
-import { applyHomeLayout, composeHomeBlocks } from "./home-layout.js?v=layout2";
+import { applyHomeLayout, composeHomeBlocks, blockTypes, homeBlocks, safeBlockUrl } from "./home-layout.js?v=canvas1";
+import { createPreviewCanvas } from "./preview-canvas.js?v=canvas1";
 
 const fields = Object.fromEntries([...document.querySelectorAll("[data-site-text]")]
   .map(element => [element.dataset.siteText, element]));
@@ -9,22 +10,25 @@ const empty = () => ({ text: {}, colors: {}, images: {} });
 const storageKey = "adai-site-design-draft";
 const isPreview = new URLSearchParams(location.search).get("design-preview") === "1";
 
+function writeText(element, value) {
+  if (element.hasAttribute("data-multiline")) {
+    element.replaceChildren(...value.split("\n").flatMap((line, index) =>
+      index ? [document.createElement("br"), document.createTextNode(line)] : [document.createTextNode(line)]));
+  } else if (element.tagName === "A" && /[→↗]$/.test(value.trim())) {
+    const icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = value.trim().slice(-1);
+    element.replaceChildren(document.createTextNode(value.trim().slice(0, -1)), icon);
+  } else {
+    element.textContent = value;
+  }
+}
+
 function apply(design) {
   const canvas = document.getElementById("home-blocks");
-  if (canvas) applyHomeLayout(canvas, design);
+  if (canvas) applyHomeLayout(canvas, design, isPreview);
   for (const [key, element] of Object.entries(fields)) {
-    const value = design.text[key] ?? defaults[key];
-    if (element.hasAttribute("data-multiline")) {
-      element.replaceChildren(...value.split("\n").flatMap((line, index) =>
-        index ? [document.createElement("br"), document.createTextNode(line)] : [document.createTextNode(line)]));
-    } else if (element.tagName === "A" && /[→↗]$/.test(value.trim())) {
-      const icon = document.createElement("span");
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = value.trim().slice(-1);
-      element.replaceChildren(document.createTextNode(value.trim().slice(0, -1)), icon);
-    } else {
-      element.textContent = value;
-    }
+    writeText(element, design.text[key] ?? defaults[key]);
   }
   const email = document.querySelector("#contact-email");
   const website = document.querySelector("#contact-website");
@@ -58,11 +62,15 @@ function apply(design) {
 
 if (isPreview) {
   document.body.classList.add("site-preview-page");
+  const editingCanvas = createPreviewCanvas(document.getElementById("home-blocks"), writeText);
   window.addEventListener("message", event => {
     if (event.origin !== location.origin || event.source !== parent) return;
     if (event.data?.type !== "adai:preview") return;
     const design = normalizeDesign(event.data.design);
-    if (design) apply(design);
+    if (design) {
+      apply(design);
+      editingCanvas.render(design, event.data.newId);
+    }
   });
 } else {
   initialize();
@@ -100,12 +108,12 @@ function initialize() {
 
   if (!dialog) return;
 
-  function preview() {
-    frame.contentWindow?.postMessage({ type: "adai:preview", design: draft }, location.origin);
+  function preview(newId) {
+    frame.contentWindow?.postMessage({ type: "adai:preview", design: draft, newId }, location.origin);
   }
 
-  function remember() {
-    preview();
+  function remember(refresh = true, newId) {
+    if (refresh) preview(newId);
     try {
       localStorage.setItem(storageKey, JSON.stringify({ design: draft, revision: draftRevision }));
       status.textContent = "Draft saved in this browser.";
@@ -115,6 +123,45 @@ function initialize() {
   }
 
   let draftRevision = null;
+  const editableSections = { hero: sections.Homepage, start: sections["Start Here"], ethics: sections["Responsible AI and footer"] };
+  window.addEventListener("message", event => {
+    if (!dialog.open || event.origin !== location.origin || event.source !== frame.contentWindow ||
+        event.data?.type !== "adai:canvas" || publishButton.disabled) return;
+    const { action, id, target, key, value, kind, after } = event.data;
+    if (action === "text" && Object.hasOwn(editableSections[id] ?? {}, key) &&
+        typeof value === "string" && value.length <= 800) {
+      draft.text[key] = value;
+      const control = document.getElementById("design-" + key);
+      if (control) control.value = value;
+      remember(false);
+      return;
+    }
+    if (action === "custom") {
+      const block = draft.homeContent?.find(item => item.id === id);
+      if (!block || typeof value !== "string") return;
+      if (key === "text" && value.length <= 1500) block.text = value;
+      else if (key === "url" && value.length <= 500 && (!value || safeBlockUrl(value, block.type === "image"))) block.url = value;
+      else return;
+      renderHomeOrderControls();
+      remember(false);
+      return;
+    }
+    const order = [...(draft.layout ?? Object.keys(homeBlocks))];
+    if (action === "move" && id !== target && order.includes(id) && order.includes(target)) {
+      order.splice(order.indexOf(id), 1);
+      order.splice(order.indexOf(target) + (after === true ? 1 : 0), 0, id);
+      draft.layout = order;
+      renderHomeOrderControls();
+      remember();
+    }
+    if (action === "add" && Object.hasOwn(blockTypes, kind) && (draft.homeContent?.length ?? 0) < 24) {
+      const newId = "block-" + crypto.randomUUID();
+      draft.homeContent = [...(draft.homeContent ?? []), { id: newId, type: kind, text: "", url: "" }];
+      draft.layout = [...order, newId];
+      renderHomeOrderControls();
+      remember(true, newId);
+    }
+  });
   function group(title) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
@@ -134,8 +181,16 @@ function initialize() {
 
   function renderHomeOrder() {
     const layout = group("Home page blocks");
+    layout.id = "site-home-order";
     layout.open = true;
     composeHomeBlocks(layout, draft, remember);
+  }
+
+  function renderHomeOrderControls() {
+    const previous = document.getElementById("site-home-order");
+    if (!previous) return;
+    renderHomeOrder();
+    previous.replaceWith(controls.lastElementChild);
   }
 
   function renderControls() {
@@ -215,7 +270,7 @@ function initialize() {
     status.textContent = ready ? "Preview changes here before publishing." : "Publishing storage is unavailable. You can still preview a draft.";
     if (!dialog.open) dialog.showModal();
     if (!frame.getAttribute("src")) frame.src = "/site-preview?design-preview=1";
-    frame.onload = preview;
+    frame.onload = () => preview();
     preview();
   };
   if (new URLSearchParams(location.search).get("edit") === "1") document.querySelector("#edit-site").click();

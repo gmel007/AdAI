@@ -39,7 +39,7 @@ function node(tag, text) {
   return el;
 }
 
-function renderBlock(block) {
+export function renderBlock(block) {
   const wrap = node("div");
   wrap.className = "home-content-block wrap";
   wrap.dataset.homeCustom = block.id;
@@ -72,12 +72,17 @@ function renderBlock(block) {
   return wrap;
 }
 
-export function applyHomeLayout(canvas, design) {
+export function applyHomeLayout(canvas, design, editing = false) {
   canvas.querySelectorAll("[data-home-custom]").forEach(block => block.remove());
   const original = new Map([...canvas.children].map(block => [block.id || "hero", block]));
   const custom = new Map((design.homeContent ?? []).map(block => [block.id, block]));
   for (const id of design.layout ?? Object.keys(homeBlocks)) {
-    const block = original.get(id) ?? (custom.has(id) ? renderBlock(custom.get(id)) : null);
+    let block = original.get(id) ?? (custom.has(id) ? renderBlock(custom.get(id)) : null);
+    if (!block && editing && custom.has(id)) {
+      block = node("div");
+      block.className = "home-content-block wrap";
+      block.dataset.homeCustom = id;
+    }
     if (block) canvas.append(block);
   }
 }
