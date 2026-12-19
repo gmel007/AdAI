@@ -110,5 +110,37 @@
     "type": "Prompt",
     "description": "Plan a service project with clear roles and opt-in follow-up.",
     "body": "Plan [community service project, health program, or outreach event] with [community partner], for [intended participants] at [date and location]. We have [team size], [budget], and [available resources]. Return a table with deadlines, tasks, role owners, and a backup if turnout or volunteer coverage changes. Include a one-paragraph volunteer briefing and a plan for welcoming people who did not register. Suggest one optional, consent-based follow-up and two ways to assess whether we met the community need. Do not invent partner commitments or collect personal information beyond what the event requires. Mark missing details [confirm]."
+  },
+  {
+    "id": "adai-youth-pathfinder",
+    "title": "Plan a Pathfinder or youth Bible lesson",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "Use a passage, discussion, and a hands-on activity.",
+    "body": "Plan a youth Bible lesson on [passage] for ages [range], lasting [minutes]. Include a short opener, reading the text together, three open questions, a hands-on activity with simple materials, and one practical response. Give timings and link each takeaway to a verse. Flag safety and permission needs and any factual claims to check. Use fictional examples and do not ask for identifying information about minors."
+  },
+  {
+    "id": "adai-es-sermon",
+    "title": "Preparar el bosquejo de un sermón",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "En español. De la idea del texto al propósito del sermón.",
+    "body": "Ayúdame a estudiar [pasaje] para predicar a [audiencia]. Sigue el método de Haddon Robinson en Biblical Preaching. Lee el pasaje en su contexto, identifica el tema de la unidad y lo que el autor afirma sobre ese tema, y formula una idea exegética en una frase. Sugiere cómo expresarla para esta congregación y qué respuesta espero de los oyentes. Propón un bosquejo que sirva a esa única idea y señale qué debe explicarse, demostrarse o aplicarse. Vincula cada aplicación con el texto. Señala las afirmaciones que debo verificar."
+  },
+  {
+    "id": "adai-es-sabbath",
+    "title": "Preguntas para la Escuela Sabática",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "En español. Preguntas abiertas a partir de un pasaje bíblico.",
+    "body": "Prepara cinco preguntas abiertas para la Escuela Sabática sobre [pasaje] para [grupo]. Empieza con lo que el texto dice, sigue con preguntas de interpretación y termina con una aplicación concreta. Señala los versículos relevantes y marca los datos que debo comprobar. No inventes citas bíblicas ni de Elena de White."
+  },
+  {
+    "id": "adai-es-youth",
+    "title": "Planear una lección bíblica para Conquistadores",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "En español. Una lección participativa con materiales sencillos.",
+    "body": "Diseña una lección participativa sobre [pasaje] para Conquistadores de [edades] en [minutos]. Incluye una actividad inicial, lectura bíblica, tres preguntas abiertas, una actividad práctica con materiales sencillos y una aplicación para esta semana. Indica cuánto dura cada parte, qué versículos respaldan la enseñanza y qué debo verificar. Usa ejemplos ficticios y evita datos personales de menores."
   }
 ]

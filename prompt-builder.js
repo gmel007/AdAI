@@ -1,4 +1,4 @@
-import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=preview1";
+import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=launch1";
 
 export const templates = {
   announcement: ({ event, details, audience, format }) => `Write a church announcement for ${audience}.
@@ -80,7 +80,7 @@ if (form) {
   copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(output.value);
-      status.textContent = "Prompt copied.";
+      status.textContent = "Copied ✓";
     } catch {
       output.focus();
       output.select();

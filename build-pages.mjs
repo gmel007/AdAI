@@ -9,6 +9,7 @@ const routes = {
   "church-tech": ["/church-technology", "Church Technology"],
   ethics: ["/responsible-ai", "Responsible AI"],
   about: ["/about", "About"],
+  guardrails: ["/adventist-ai-guardrails", "Adventist-specific AI guardrails"],
 };
 const mainStart = source.indexOf("<main>") + "<main>".length;
 const mainEnd = source.indexOf("</main>", mainStart);
@@ -30,6 +31,7 @@ const pageScripts = {
   library: ["resources.js", "app.js"],
   "prompt-builder": ["prompt-builder.js"],
   learning: ["learning.js"],
+  "": ["start-prompts.js"],
   "church-tech": ["av-budget.js", "category-sort.js"],
 };
 const pageDialogs = {
@@ -45,13 +47,29 @@ const tools = {
 };
 const normalizeLinks = (html, page) => html.replace(/href="#([^"]*)"/g, (full, anchor) => {
   if (!anchor) return 'href="/"';
+  if (["start", "ethics"].includes(anchor)) return 'href="/#' + anchor + '"';
   const target = destinations.get(anchor);
   return target && target[0] !== page ? 'href="' + target[1] + '"' : full;
 });
+const origin = "https://adai.glennmelnichenko.workers.dev";
+function metadata(path, title) {
+  const name = title ? title + " | AdAI" : "AdAI | AI for Ministry";
+  const url = origin + path;
+  const image = origin + "/social-preview.png";
+  return '<link rel="canonical" href="' + url + '">' +
+    '<meta property="og:type" content="website"><meta property="og:title" content="' + name + '">' +
+    '<meta property="og:description" content="Practical AI guides, prompts, and tools for Adventist ministry.">' +
+    '<meta property="og:url" content="' + url + '"><meta property="og:image" content="' + image + '">' +
+    '<meta property="og:image:alt" content="AdAI, practical AI resources for Adventist ministry.">' +
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + name + '">' +
+    '<meta name="twitter:description" content="Practical AI guides, prompts, and tools for Adventist ministry.">' +
+    '<meta name="twitter:image" content="' + image + '">';
+}
 function renderPage(page, title, body) {
   let html = source.slice(0, mainStart) + body + source.slice(mainEnd);
   if (title) html = html.replace(/<title>[^<]*<\/title>/, "<title>" + title + " | AdAI</title>");
   html = normalizeLinks(html, page);
+  html = html.replace("</head>", metadata(page ? routes[page][0] : "/", title) + "</head>");
   html = html.replace(/<dialog\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/dialog>/g,
     (full, id) => pageDialogs[page]?.includes(id) ? full : "");
   html = html.replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (full, src) => {
@@ -71,10 +89,10 @@ function renderPage(page, title, body) {
   return html;
 }
 
-const legacy = Object.fromEntries([...destinations].map(([id, [, url]]) => [id, url]));
+const legacy = Object.fromEntries([...destinations].filter(([, [page]]) => !["start", "ethics"].includes(page)).map(([id, [, url]]) => [id, url]));
 const redirects = '<script>(()=>{const id=location.hash.slice(1);const routes=' + JSON.stringify(legacy) +
   ';if(Object.hasOwn(routes,id))location.replace(routes[id]);})();</script>';
-const home = renderPage("", "", hero.replace(/<div class="stats">[\s\S]*?<\/small><\/div><\/div>/, ""));
+const home = renderPage("", "", hero.replace(/<div class="stats">[\s\S]*?<\/small><\/div><\/div>/, "") + pages.get("start") + pages.get("ethics"));
 writeFileSync("dist/index.html", home.replace("</head>", redirects + "</head>"));
 for (const [id, body] of pages) {
   const [path, title] = routes[id];

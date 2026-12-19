@@ -18,6 +18,8 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   const rows = get("prompt-admin-fields");
   const previewFields = get("prompt-preview-fields");
   const previewOutput = get("prompt-preview-output");
+  const previewCopy = get("prompt-preview-copy");
+  const copyStatus = get("prompt-preview-copy-status");
   const previewStatus = get("prompt-preview-status");
   const previewAnswers = new WeakMap();
   const status = get("prompt-admin-status");
@@ -103,9 +105,22 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     ));
     const missing = draft.fields.filter((field, index) => field.required && !values["custom-" + index]).length;
     previewOutput.value = draft.instructions ? assemblePrompt(draft, values) : "";
+    previewCopy.disabled = !previewOutput.value;
+    copyStatus.textContent = "";
     previewStatus.textContent = !draft.instructions ? "Add instructions to see a finished prompt."
       : missing ? "Required answers remaining: " + missing : "";
   }
+
+  previewCopy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(previewOutput.value);
+      copyStatus.textContent = "Copied ✓";
+    } catch {
+      previewOutput.focus();
+      previewOutput.select();
+      copyStatus.textContent = "Preview prompt selected. Use your device’s copy command.";
+    }
+  };
 
   function renderPreview() {
     if (!editing) return;
