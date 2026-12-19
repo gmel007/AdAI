@@ -56,6 +56,8 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 [data-av-adjustments] { margin:12px 0; padding:8px; width:100%; box-sizing:border-box; border:1px solid #9bb0b5; border-radius:7px; }
 [data-av-adjustments] legend { font-weight:650; }
 [data-av-adjustments] input[type=checkbox] { display:inline; width:auto; }
+
+[data-av-headroom][data-over-budget] { color:#a0232a; }
 </style><link rel="stylesheet" href="/site-editor.css?v=learning1"></head><body><header><nav><a class="brand" href="#"><img data-site-image="logo" alt="" hidden>Ad<span>AI</span></a><a href="#library">Resources</a><a href="#prompt-builder">Prompt Builder</a><a href="#start">Start Here</a><a href="#learning">What I’m Learning</a><a href="#church-tech">Church Technology</a><a href="#ethics">Responsible AI</a><a href="#about">About</a></nav></header><main><div class="hero"><div class="wrap"><div class="eyebrow" data-site-text="heroLabel">Built for Adventist ministry</div><h1 data-site-text="heroTitle" data-multiline>AI for ministry.<br>Resources for mission.</h1><p data-site-text="heroDescription">Practical guides, prompts and tools to help every church leader use artificial intelligence with wisdom, confidence and purpose.</p><a class="btn primary" href="#library" data-site-text="explore">Explore resources →</a> <a class="btn" href="#start" data-site-text="start">Start with the basics</a><img data-site-image="hero" alt="" hidden><div class="stats"><div><strong id="count">0</strong><small>Resources</small></div><div><strong>4</strong><small>Ministry roles</small></div><div><strong>Free</strong><small>Open access</small></div></div></div></div><section id="library"><div class="wrap"><div class="eyebrow" data-site-text="libraryLabel">The resource library</div><h2 data-site-text="libraryTitle">Find something useful.</h2><p data-site-text="libraryDescription">Choose your ministry role or search for a topic.</p><input class="search" id="search" type="search" placeholder="Search prompts, sermons, discipleship, administration…" aria-label="Search resources"><div class="filters" id="roles"></div><div class="filters" id="types"></div><div id="results" class="grid"></div></div></section><section class="band" id="start" aria-labelledby="start-here-heading">
   <div class="wrap">
     <div class="eyebrow" data-site-text="startLabel">Start here</div>
@@ -248,7 +250,7 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
       </div>
       <small>Tax applies to discounted gear only. Shipping is added separately.</small>
     </fieldset>
-    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -278,7 +280,7 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
       </div>
       <small>Tax applies to discounted gear only. Shipping is added separately.</small>
     </fieldset>
-    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -308,7 +310,7 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
       </div>
       <small>Tax applies to discounted gear only. Shipping is added separately.</small>
     </fieldset>
-    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -422,4 +424,4 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   </div>
 </dialog>
-<script type="module" src="/prompt-builder.js?v=preview1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=pages1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=6" defer></script><script type="module" src="/category-sort.js?v=2"></script></body></html>
+<script type="module" src="/prompt-builder.js?v=preview1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=pages1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=7" defer></script><script type="module" src="/category-sort.js?v=2"></script></body></html>

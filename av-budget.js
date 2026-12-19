@@ -109,13 +109,23 @@
     return summary.exempt ? "Sales tax (tax-exempt)" : "Sales tax (" + summary.taxRate / 100 + "%)";
   }
 
-  function summaryLines(summary) {
+  function budgetPosition(total, cap) {
+    const difference = cap - total;
+    if (difference < 0) return { label: "Over budget", amount: -difference };
+    if (difference === 0) return { label: "At budget limit", amount: 0 };
+    return { label: "Budget remaining", amount: difference };
+  }
+
+  function summaryLines(summary, cap) {
+    const position = budgetPosition(summary.total, cap);
     return [
       ["Gear subtotal", summary.subtotal],
       ["Nonprofit discount", -summary.discount],
       [taxLabel(summary), summary.tax],
       ["Shipping", summary.shipping],
       ["Final estimated total", summary.total],
+      ["Setup budget", cap],
+      [position.label, position.amount],
     ];
   }
 
@@ -182,7 +192,12 @@
       }
       const summary = budgetSummary(spend, adjustments.get(kit.dataset.avKit));
       kit.querySelector("[data-av-total]").textContent = money(summary.total);
-      kit.querySelector("[data-av-breakdown]").textContent = summaryLines(summary).slice(0, -1)
+      const cap = Number(kit.dataset.avKit) * 100;
+      const position = budgetPosition(summary.total, cap);
+      const headroom = kit.querySelector("[data-av-headroom]");
+      headroom.textContent = position.amount ? money(position.amount) + " " + position.label.toLowerCase() : position.label;
+      headroom.toggleAttribute("data-over-budget", position.label === "Over budget");
+      kit.querySelector("[data-av-breakdown]").textContent = summaryLines(summary, cap).slice(0, 4)
         .map(([label, amount]) => label + " " + money(amount)).join(" · ");
       kit.querySelector("[data-av-savings]").textContent = money(saved) + " covered by gear you already have";
     }
@@ -210,7 +225,7 @@
       rows.push([name, String(quantity), (cents / 100).toFixed(2), (subtotal / 100).toFixed(2), url]);
     }
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)))) {
+    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)), Number(kit.dataset.avKit) * 100)) {
       rows.push([label, "", "", (amount / 100).toFixed(2), ""]);
     }
     rows.push(["Setup: " + kit.querySelector("h5").textContent.trim(), "", "", "", ""]);
@@ -222,7 +237,7 @@
     const heading = kit.querySelector("h5").textContent.trim();
     const budget = heading.match(/\$([\d,]+)/)?.[1].replaceAll(",", "");
     const file = pdf
-      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit))], { type: "application/pdf" })
+      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit), Number(kit.dataset.avKit) * 100)], { type: "application/pdf" })
       : new Blob(["\uFEFF", shoppingList(kit)], { type: "text/csv;charset=utf-8" });
     const objectURL = URL.createObjectURL(file);
     const link = document.createElement("a");
@@ -234,7 +249,7 @@
     setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
   }
 
-  function shoppingPDFPage(heading, items, summary, page, pageCount) {
+  function shoppingPDFPage(heading, items, summary, cap, page, pageCount) {
     const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
     const operations = [];
     const links = [];
@@ -275,7 +290,7 @@
       rule(y + 12);
     }
     if (page === pageCount) {
-      for (const [label, amount] of summaryLines(summary)) {
+      for (const [label, amount] of summaryLines(summary, cap)) {
         text(label, 280, y - 10, 10, "F2");
         text(money(amount), 424, y - 10, 10, "F2");
         y -= 16;
@@ -289,8 +304,8 @@
     return { stream: operations.join("\n") + "\n", links };
   }
 
-  function buildShoppingPDF(heading, items, settings) {
-    const pageSize = 7;
+  function buildShoppingPDF(heading, items, settings, cap) {
+    const pageSize = 6;
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
     const objects = [
@@ -301,7 +316,7 @@
     ];
     const kids = [];
     for (let index = 0; index < pageCount; index++) {
-      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), budgetSummary(total, settings), index + 1, pageCount);
+      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), budgetSummary(total, settings), cap, index + 1, pageCount);
       const pageRef = objects.length + 1;
       const contentRef = pageRef + 1;
       const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R").join(" ");
