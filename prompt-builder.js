@@ -1,4 +1,4 @@
-import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=order1";
+import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=robinson1";
 
 export const templates = {
   announcement: ({ event, details, audience, format }) => `Write a church announcement for ${audience}.
@@ -24,7 +24,11 @@ Time-sensitive items: ${priority || "No additional priorities supplied."}
 Leave time for opening prayer and a closing action review. Allocate time to each item so the total fits the meeting. Label each item as an update, discussion, or decision based on the details provided. Include blank spaces for action owners and deadlines, and list any questions I need to resolve before the meeting.`,
   sermon: ({ passage, audience, focus = "Not specified" }) => `Help me prepare to preach on ${passage} for ${audience}.
 Preparation focus: ${focus || "Not specified"}
-Start with observations grounded in specific verses. Identify interpretive questions and distinguish what the passage says from your suggestions. Offer a possible outline I can revise. Flag claims, quotations, and illustrations I need to verify.`,
+Follow Haddon Robinson’s Biblical Preaching.
+1. Study the passage in its literary and historical context. Tie observations to verses and flag claims I should verify.
+2. Identify its subject (what the writer is talking about) and complement (what the writer says about it). Combine them into one exegetical idea and show how the passage supports it.
+3. Restate that idea in one sentence for this congregation and name the response I hope for.
+4. Suggest a structure that develops that one idea and purpose. Identify where listeners need explanation, evidence, or application. Tie the application to the passage.`,
   lesson: ({ topic, audience, time }) => `Plan a ${time} Bible study on ${topic} for ${audience}.
 Include an opening activity, time to read the passage, a guided discussion, and one practical application. Give each part an estimated duration. Keep the format easy to lead and identify claims or Bible references I should check.`,
   outreach: ({ event, audience, details = "Not specified" }) => `Create a practical outreach plan for ${event} that serves ${audience}.

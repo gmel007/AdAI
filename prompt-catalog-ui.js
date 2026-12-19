@@ -4,7 +4,7 @@ const instructions = {
   announcement: "Write a warm, clear church announcement for the audience and format provided. Preserve dates, times, locations, and signup instructions. For websites, include a short headline and scannable event details.",
   discussion: "Prepare the requested number of open-ended discussion questions. Move from observation to interpretation to practical application. Cite specific verses where relevant and flag claims that need checking.",
   agenda: "Draft a timed church meeting agenda. Leave room for prayer and an action review. Label updates, discussions, and decisions, and leave space for owners and deadlines.",
-  sermon: "Help prepare a sermon on the passage and focus provided. Distinguish textual observations from interpretation and suggestions. Offer an outline and flag claims and quotes that need checking.",
+  sermon: "Use Haddon Robinson’s Biblical Preaching. Study the passage in context, identify the subject (what the writer is talking about) and complement (what the writer says about it), and state one exegetical idea. Restate it as one clear sermon idea for the audience, define the intended listener response, then let the passage and that purpose shape the outline and application. Flag claims that need verification.",
   lesson: "Plan a Bible study with an opening activity, time to read the passage, guided discussion, and practical application. Fit the available time and flag facts or references to verify.",
   outreach: "Create an outreach plan that fits the audience and constraints. Include preparation, volunteer roles, materials, timing, and follow-up. Flag decisions that still need to be made.",
   volunteer: "Write a warm volunteer invitation. Explain why the role matters, what volunteers can expect, and exactly how to sign up using the details provided.",
@@ -115,6 +115,18 @@ export function setupPromptCatalog(form, task, originalTemplates) {
 
   const initial = read();
 
+  function updateQuestionOrder() {
+    const questions = [...rows.children];
+    questions.forEach((row, index) => {
+      row.querySelector("legend").textContent = "Visitor question " + (index + 1);
+      for (const [direction, disabled] of [["up", index === 0], ["down", index === questions.length - 1]]) {
+        const button = row.querySelector('[data-move-question="' + direction + '"]');
+        button.disabled = disabled;
+        button.setAttribute("aria-label", "Move question " + (index + 1) + " " + direction);
+      }
+    });
+  }
+
   function fieldRow(field = { label: "", kind: "text", choices: [], required: false }) {
     const row = node("fieldset");
     row.append(node("legend", "Visitor question"));
@@ -146,13 +158,32 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     labeled(row, "Required answer", required);
     const remove = node("button", "Remove question");
     remove.type = "button";
-    remove.onclick = () => { row.remove(); dirty = true; };
-    row.append(remove);
+    remove.onclick = () => { row.remove(); updateQuestionOrder(); dirty = true; };
+    const actions = node("div");
+    actions.className = "actions";
+    for (const direction of ["up", "down"]) {
+      const button = node("button", "Move question " + direction);
+      button.type = "button";
+      button.dataset.moveQuestion = direction;
+      button.onclick = () => {
+        const other = direction === "up" ? row.previousElementSibling : row.nextElementSibling;
+        if (!other) return;
+        if (direction === "up") other.before(row);
+        else other.after(row);
+        updateQuestionOrder();
+        (button.disabled ? actions.querySelector("button:not(:disabled)") : button)?.focus();
+        dirty = true;
+      };
+      actions.append(button);
+    }
+    actions.append(remove);
+    row.append(actions);
     row.read = () => ({
       label: label.value, kind: kind.value, required: required.checked,
       choices: kind.value === "select" ? choices.value.split("\n").map(value => value.trim()).filter(Boolean) : [],
     });
     rows.append(row);
+    updateQuestionOrder();
   }
 
   function populate(id) {
@@ -316,7 +347,11 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     },
     build(values) {
       const option = published.get(task.value);
-      return option ? buildCustomPrompt(option, values) : originalTemplates[task.value](values);
+      if (!option) return originalTemplates[task.value](values);
+      const customized = buildCustomPrompt(option, values);
+      return task.value === "sermon" && option.instructions !== instructions.sermon
+        ? customized + "\n\nPreaching framework: " + instructions.sermon
+        : customized;
     },
   };
 }
