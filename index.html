@@ -52,6 +52,10 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 .av-custom-gear form button { justify-self:start; }
 .av-custom-gear [role=status] { grid-column:1/-1; margin:0; }
 .av-remove-custom { font-size:.83rem; padding:2px 8px; }
+
+[data-av-adjustments] { margin:12px 0; padding:8px; width:100%; box-sizing:border-box; border:1px solid #9bb0b5; border-radius:7px; }
+[data-av-adjustments] legend { font-weight:650; }
+[data-av-adjustments] input[type=checkbox] { display:inline; width:auto; }
 </style><link rel="stylesheet" href="/site-editor.css?v=learning1"></head><body><header><nav><a class="brand" href="#"><img data-site-image="logo" alt="" hidden>Ad<span>AI</span></a><a href="#library">Resources</a><a href="#prompt-builder">Prompt Builder</a><a href="#start">Start Here</a><a href="#learning">What I’m Learning</a><a href="#church-tech">Church Technology</a><a href="#ethics">Responsible AI</a><a href="#about">About</a></nav></header><main><div class="hero"><div class="wrap"><div class="eyebrow" data-site-text="heroLabel">Built for Adventist ministry</div><h1 data-site-text="heroTitle" data-multiline>AI for ministry.<br>Resources for mission.</h1><p data-site-text="heroDescription">Practical guides, prompts and tools to help every church leader use artificial intelligence with wisdom, confidence and purpose.</p><a class="btn primary" href="#library" data-site-text="explore">Explore resources →</a> <a class="btn" href="#start" data-site-text="start">Start with the basics</a><img data-site-image="hero" alt="" hidden><div class="stats"><div><strong id="count">0</strong><small>Resources</small></div><div><strong>4</strong><small>Ministry roles</small></div><div><strong>Free</strong><small>Open access</small></div></div></div></div><section id="library"><div class="wrap"><div class="eyebrow" data-site-text="libraryLabel">The resource library</div><h2 data-site-text="libraryTitle">Find something useful.</h2><p data-site-text="libraryDescription">Choose your ministry role or search for a topic.</p><input class="search" id="search" type="search" placeholder="Search prompts, sermons, discipleship, administration…" aria-label="Search resources"><div class="filters" id="roles"></div><div class="filters" id="types"></div><div id="results" class="grid"></div></div></section><section class="band" id="start" aria-labelledby="start-here-heading">
   <div class="wrap">
     <div class="eyebrow" data-site-text="startLabel">Start here</div>
@@ -234,7 +238,17 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p><strong>Reuse</strong> Existing mixer, speakers, and laptop. Keep any working wired mic, XLR cable, stand, or USB interface.</p>
     <ul><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/detail/SM58CN--shure-sm58-cardioid-dynamic-vocal-microphone-and-xlr-cable">Shure SM58-CN with 25-foot XLR cable</a> · $129.00</span><label hidden><input type="checkbox" data-av-item="shure-sm58-cn-with-25-foot-xlr-cable" data-price="12900" aria-label="Already have Shure SM58-CN with 25-foot XLR cable" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/search?s=Behringer+MS2050-L">Behringer MS2050-L boom stand</a> · $22.90</span><label hidden><input type="checkbox" data-av-item="behringer-ms2050-l-boom-stand" data-price="2290" aria-label="Already have Behringer MS2050-L boom stand" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/search?s=Behringer+UCA222">Behringer UCA222 USB line-input interface</a> · $24.90</span><label hidden><input type="checkbox" data-av-item="behringer-uca222-usb-line-input-interface" data-price="2490" aria-label="Already have Behringer UCA222 USB line-input interface" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/detail/CPR202--hosa-cpr202-2-meter">Hosa CPR-202 mixer-to-interface cable</a> · $13.09</span><label hidden><input type="checkbox" data-av-item="hosa-cpr-202-mixer-to-interface-cable" data-price="1309" aria-label="Already have Hosa CPR-202 mixer-to-interface cable" aria-describedby="av-budget-help"> Already have</label></li><li><a href="https://obsproject.com/">OBS Studio</a> · $0.00</li></ul>
     <p data-av-original><strong>Estimated total $189.89</strong></p>
-    <p data-av-result hidden aria-live="polite"><strong>Estimated spend <span data-av-total></span></strong><br><small data-av-savings></small></p>
+    <fieldset data-av-adjustments hidden>
+      <legend>Discount, tax, and shipping</legend>
+      <div class="av-cost-fields">
+        <label>Nonprofit discount (USD) <input data-av-discount type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Sales tax (%) <input data-av-tax type="number" min="0" max="100" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Shipping (USD) <input data-av-shipping type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label><input data-av-exempt type="checkbox"> Tax-exempt purchase</label>
+      </div>
+      <small>Tax applies to discounted gear only. Shipping is added separately.</small>
+    </fieldset>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -254,7 +268,17 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p><strong>Reuse</strong> Existing mixer, laptop, wired internet, and a secure shelf or monitor mount near the front. Reuse a working mic, webcam, and wired headphones before replacing them.</p>
     <ul><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/detail/SM58CN--shure-sm58-cardioid-dynamic-vocal-microphone-and-xlr-cable">Shure SM58-CN with 25-foot XLR cable</a> · $129.00</span><label hidden><input type="checkbox" data-av-item="shure-sm58-cn-with-25-foot-xlr-cable" data-price="12900" aria-label="Already have Shure SM58-CN with 25-foot XLR cable" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/search?s=Behringer+MS2050-L">Behringer MS2050-L boom stand</a> · $22.90</span><label hidden><input type="checkbox" data-av-item="behringer-ms2050-l-boom-stand" data-price="2290" aria-label="Already have Behringer MS2050-L boom stand" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/search?s=Behringer+UCA222">Behringer UCA222 USB line-input interface</a> · $24.90</span><label hidden><input type="checkbox" data-av-item="behringer-uca222-usb-line-input-interface" data-price="2490" aria-label="Already have Behringer UCA222 USB line-input interface" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/detail/CPR202--hosa-cpr202-2-meter">Hosa CPR-202 mixer-to-interface cable</a> · $13.09</span><label hidden><input type="checkbox" data-av-item="hosa-cpr-202-mixer-to-interface-cable" data-price="1309" aria-label="Already have Hosa CPR-202 mixer-to-interface cable" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.logitech.com/en-us/discover/a/best-webcams-for-home-office">Logitech C920s 1080p webcam</a> · $69.99</span><label hidden><input type="checkbox" data-av-item="logitech-c920s-1080p-webcam" data-price="6999" aria-label="Already have Logitech C920s 1080p webcam" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://electronics.sony.com/audio/headphones/all-headphones/p/mdr7506">Sony MDR-7506 wired headphones</a> · $114.99</span><label hidden><input type="checkbox" data-av-item="sony-mdr-7506-wired-headphones" data-price="11499" aria-label="Already have Sony MDR-7506 wired headphones" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span>Mount or USB adapter allowance · $30.00</span><label hidden><input type="checkbox" data-av-item="mount-or-usb-adapter-allowance" data-price="3000" aria-label="Already have Mount or USB adapter allowance" aria-describedby="av-budget-help"> Already have</label></li><li><a href="https://obsproject.com/">OBS Studio</a> · $0.00</li></ul>
     <p data-av-original><strong>Estimated total $404.87</strong></p>
-    <p data-av-result hidden aria-live="polite"><strong>Estimated spend <span data-av-total></span></strong><br><small data-av-savings></small></p>
+    <fieldset data-av-adjustments hidden>
+      <legend>Discount, tax, and shipping</legend>
+      <div class="av-cost-fields">
+        <label>Nonprofit discount (USD) <input data-av-discount type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Sales tax (%) <input data-av-tax type="number" min="0" max="100" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Shipping (USD) <input data-av-shipping type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label><input data-av-exempt type="checkbox"> Tax-exempt purchase</label>
+      </div>
+      <small>Tax applies to discounted gear only. Shipping is added separately.</small>
+    </fieldset>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -274,7 +298,17 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p><strong>Reuse</strong> Existing mixer, wired mics, laptop, wired network, and headphones. Reuse a sturdy compatible tripod and audio interface if available.</p>
     <ul><li class="av-budget-item"><span><a href="https://www.bhphotovideo.com/c/product/1828656-REG/obsbot_c_b_1_00024_tail_air_remote.html/accessories">OBSBOT Tail Air kit with remote, Ethernet adapter, and NDI license</a> · $739.00</span><label hidden><input type="checkbox" data-av-item="obsbot-tail-air-kit-with-remote-ethernet-adapter-and-ndi-license" data-price="73900" aria-label="Already have OBSBOT Tail Air kit with remote, Ethernet adapter, and NDI license" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.bhphotovideo.com/c/product/842090-REG/magnus_vt_300_video_tripod_w_2_way.html">Magnus VT-300 video tripod (budget allowance)</a> · $79.95</span><label hidden><input type="checkbox" data-av-item="magnus-vt-300-video-tripod-budget-allowance" data-price="7995" aria-label="Already have Magnus VT-300 video tripod (budget allowance)" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/search?s=Behringer+UCA222">Behringer UCA222 USB line-input interface</a> · $24.90</span><label hidden><input type="checkbox" data-av-item="behringer-uca222-usb-line-input-interface" data-price="2490" aria-label="Already have Behringer UCA222 USB line-input interface" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span><a href="https://www.sweetwater.com/store/detail/CPR202--hosa-cpr202-2-meter">Hosa CPR-202 mixer-to-interface cable</a> · $13.09</span><label hidden><input type="checkbox" data-av-item="hosa-cpr-202-mixer-to-interface-cable" data-price="1309" aria-label="Already have Hosa CPR-202 mixer-to-interface cable" aria-describedby="av-budget-help"> Already have</label></li><li class="av-budget-item"><span>Ethernet cable and USB power supply allowance · $30.00</span><label hidden><input type="checkbox" data-av-item="ethernet-cable-and-usb-power-supply-allowance" data-price="3000" aria-label="Already have Ethernet cable and USB power supply allowance" aria-describedby="av-budget-help"> Already have</label></li><li><a href="https://obsproject.com/">OBS Studio</a> · $0.00</li></ul>
     <p data-av-original><strong>Estimated total $886.94</strong></p>
-    <p data-av-result hidden aria-live="polite"><strong>Estimated spend <span data-av-total></span></strong><br><small data-av-savings></small></p>
+    <fieldset data-av-adjustments hidden>
+      <legend>Discount, tax, and shipping</legend>
+      <div class="av-cost-fields">
+        <label>Nonprofit discount (USD) <input data-av-discount type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Sales tax (%) <input data-av-tax type="number" min="0" max="100" step="0.01" inputmode="decimal" value="0"></label>
+        <label>Shipping (USD) <input data-av-shipping type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="0"></label>
+        <label><input data-av-exempt type="checkbox"> Tax-exempt purchase</label>
+      </div>
+      <small>Tax applies to discounted gear only. Shipping is added separately.</small>
+    </fieldset>
+    <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
     <details class="av-custom-gear" data-av-custom hidden>
@@ -296,7 +330,7 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 
 <div id="church-purchasing-savings">
   <h4>Before you buy, check nonprofit pricing and sales tax</h4>
-  <p>Ask your treasurer or conference office which legal entity should make the purchase and which documents it can share with the vendor. Request a written quote before ordering. A nonprofit discount lowers the price. A sales-tax exemption applies only to qualifying purchases under the relevant state rules. Neither is included automatically in the calculator.</p>
+  <p>Ask your treasurer or conference office which legal entity should make the purchase and which documents it can share with the vendor. Request a written quote before ordering. A nonprofit discount lowers the price. A sales-tax exemption applies only to qualifying purchases under the relevant state rules. Enter any confirmed discount or exemption in the setup above.</p>
   <ul>
     <li><a href="https://support.techsoup.org/hc/en-us/articles/360030982713-Eligibility-Places-of-Worship-and-Religious-Organizations">TechSoup</a> offers technology discounts through participating providers. It verifies eligibility for places of worship, and each offer can have additional rules.</li>
     <li><a href="https://www.google.com/nonprofits/offerings/workspace/">Google for Nonprofits</a> offers eligible organizations no-cost and discounted Workspace options.</li>
@@ -388,4 +422,4 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   </div>
 </dialog>
-<script type="module" src="/prompt-builder.js?v=preview1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=pages1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=5" defer></script><script type="module" src="/category-sort.js?v=2"></script></body></html>
+<script type="module" src="/prompt-builder.js?v=preview1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=pages1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=6" defer></script><script type="module" src="/category-sort.js?v=2"></script></body></html>

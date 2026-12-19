@@ -14,6 +14,9 @@
   const costKey = "adai-av-cost-overrides-v1";
   const overrides = new Map();
   const rows = new Map();
+  const adjustmentKey = "adai-av-adjustments-v1";
+  const zeroAdjustments = { discount: 0, taxRate: 0, shipping: 0, exempt: false };
+  const adjustments = new Map();
   const customKey = "adai-av-custom-gear-v1";
   const custom = new Map();
   try {
@@ -95,6 +98,78 @@
     item.append(fields);
   }
 
+  function budgetSummary(subtotal, settings = zeroAdjustments) {
+    const discount = Math.min(settings.discount, subtotal);
+    const tax = settings.exempt ? 0 : Math.round((subtotal - discount) * settings.taxRate / 10000);
+    return { subtotal, discount, tax, taxRate: settings.taxRate, exempt: settings.exempt,
+      shipping: settings.shipping, total: subtotal - discount + tax + settings.shipping };
+  }
+
+  function taxLabel(summary) {
+    return summary.exempt ? "Sales tax (tax-exempt)" : "Sales tax (" + summary.taxRate / 100 + "%)";
+  }
+
+  function summaryLines(summary) {
+    return [
+      ["Gear subtotal", summary.subtotal],
+      ["Nonprofit discount", -summary.discount],
+      [taxLabel(summary), summary.tax],
+      ["Shipping", summary.shipping],
+      ["Final estimated total", summary.total],
+    ];
+  }
+
+  function wireAdjustments(kit) {
+    const key = kit.dataset.avKit;
+    const fields = kit.querySelector("[data-av-adjustments]");
+    const discount = fields.querySelector("[data-av-discount]");
+    const tax = fields.querySelector("[data-av-tax]");
+    const shipping = fields.querySelector("[data-av-shipping]");
+    const exempt = fields.querySelector("[data-av-exempt]");
+    try {
+      const saved = JSON.parse(localStorage.getItem(adjustmentKey))?.[key];
+      if (saved) {
+        const valid = (n, max) => Number.isInteger(n) && n >= 0 && n <= max ? n : 0;
+        adjustments.set(key, {
+          discount: valid(saved.discount, 100000000), shipping: valid(saved.shipping, 100000000),
+          taxRate: valid(saved.taxRate, 10000), exempt: saved.exempt === true,
+        });
+      }
+    } catch {}
+
+    const restore = () => {
+      const values = adjustments.get(key) ?? zeroAdjustments;
+      discount.value = (values.discount / 100).toFixed(2);
+      tax.value = (values.taxRate / 100).toFixed(2);
+      shipping.value = (values.shipping / 100).toFixed(2);
+      exempt.checked = values.exempt;
+      tax.disabled = values.exempt;
+    };
+    const save = () => {
+      const previous = adjustments.get(key) ?? zeroAdjustments;
+      const read = (input, max, fallback) => {
+        const value = readNumber(input.value || "0", "price");
+        return value !== null && value <= max ? value : fallback;
+      };
+      adjustments.set(key, {
+        discount: read(discount, 100000000, previous.discount),
+        taxRate: read(tax, 10000, previous.taxRate),
+        shipping: read(shipping, 100000000, previous.shipping),
+        exempt: exempt.checked,
+      });
+      tax.disabled = exempt.checked;
+      try { localStorage.setItem(adjustmentKey, JSON.stringify(Object.fromEntries(adjustments))); } catch {}
+      render();
+    };
+    for (const input of [discount, tax, shipping]) {
+      input.addEventListener("input", save);
+      input.addEventListener("blur", restore);
+    }
+    exempt.addEventListener("change", save);
+    restore();
+    fields.hidden = false;
+  }
+
   function render() {
     for (const input of checks) input.checked = owned.has(input.dataset.avItem);
     for (const kit of kits) {
@@ -105,7 +180,10 @@
         if (input.checked) saved += subtotal;
         else spend += subtotal;
       }
-      kit.querySelector("[data-av-total]").textContent = money(spend);
+      const summary = budgetSummary(spend, adjustments.get(kit.dataset.avKit));
+      kit.querySelector("[data-av-total]").textContent = money(summary.total);
+      kit.querySelector("[data-av-breakdown]").textContent = summaryLines(summary).slice(0, -1)
+        .map(([label, amount]) => label + " " + money(amount)).join(" · ");
       kit.querySelector("[data-av-savings]").textContent = money(saved) + " covered by gear you already have";
     }
   }
@@ -132,17 +210,19 @@
       rows.push([name, String(quantity), (cents / 100).toFixed(2), (subtotal / 100).toFixed(2), url]);
     }
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-    rows.push(["Estimated total", "", "", (total / 100).toFixed(2), ""]);
+    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)))) {
+      rows.push([label, "", "", (amount / 100).toFixed(2), ""]);
+    }
     rows.push(["Setup: " + kit.querySelector("h5").textContent.trim(), "", "", "", ""]);
-    rows.push(["Prices are estimates before tax, shipping, installation, or licensing. Allowances have no product link.", "", "", "", ""]);
-    return rows.map(row => row.map(cell => '"' + (/^[\s]*[=+@-]/.test(cell) ? "'" + cell : cell).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+    rows.push(["Estimated tax applies to discounted gear only. Shipping is added separately. Installation and licensing are excluded.", "", "", "", ""]);
+    return rows.map(row => row.map((cell, index) => '"' + (index !== 3 && /^[\s]*[=+@-]/.test(cell) ? "'" + cell : cell).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
   }
 
   function downloadShoppingList(kit, pdf = false) {
     const heading = kit.querySelector("h5").textContent.trim();
     const budget = heading.match(/\$([\d,]+)/)?.[1].replaceAll(",", "");
     const file = pdf
-      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit))], { type: "application/pdf" })
+      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit))], { type: "application/pdf" })
       : new Blob(["\uFEFF", shoppingList(kit)], { type: "text/csv;charset=utf-8" });
     const objectURL = URL.createObjectURL(file);
     const link = document.createElement("a");
@@ -154,7 +234,7 @@
     setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
   }
 
-  function shoppingPDFPage(heading, items, total, page, pageCount) {
+  function shoppingPDFPage(heading, items, summary, page, pageCount) {
     const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
     const operations = [];
     const links = [];
@@ -195,19 +275,22 @@
       rule(y + 12);
     }
     if (page === pageCount) {
-      text("Estimated total (USD)", 290, y - 10, 12, "F2");
-      text(money(total), 424, y - 10, 12, "F2");
+      for (const [label, amount] of summaryLines(summary)) {
+        text(label, 280, y - 10, 10, "F2");
+        text(money(amount), 424, y - 10, 10, "F2");
+        y -= 16;
+      }
     }
     text("Page " + page + " of " + pageCount, 501, 35, 9);
-    text("Prices are estimates before tax, shipping, installation, and licensing.", 42, y - 40, 9);
-    text("Items marked as already owned are excluded. Budget allowances may have no product link.", 42, y - 54, 9);
+    text("Estimated tax applies to discounted gear only. Shipping is added separately.", 42, y - 40, 9);
+    text("Installation and licensing are excluded. Allowances may have no product link.", 42, y - 54, 9);
 
 
     return { stream: operations.join("\n") + "\n", links };
   }
 
-  function buildShoppingPDF(heading, items) {
-    const pageSize = 9;
+  function buildShoppingPDF(heading, items, settings) {
+    const pageSize = 7;
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
     const objects = [
@@ -218,7 +301,7 @@
     ];
     const kids = [];
     for (let index = 0; index < pageCount; index++) {
-      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), total, index + 1, pageCount);
+      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), budgetSummary(total, settings), index + 1, pageCount);
       const pageRef = objects.length + 1;
       const contentRef = pageRef + 1;
       const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R").join(" ");
@@ -365,6 +448,7 @@
       status.textContent = "Added " + name + ".";
     };
     kit.querySelector("[data-av-custom]").hidden = false;
+    wireAdjustments(kit);
   }
   render();
   for (const kit of kits) {
