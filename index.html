@@ -98,6 +98,11 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 .preview-block-editor label, .preview-block-editor :is(input,textarea) { display: block; width: 100%; color: inherit; }
 .preview-block-editor button { justify-self: end; }
 .site-preview-page .home-content-block.preview-canvas-block { padding-top: 44px; }
+.av-save-plan { margin-block:10px; }
+.av-save-plan label { display:block; font-weight:650; margin-bottom:5px; }
+.av-save-plan input { display:block; width:100%; padding:5px; margin-top:3px; border:1px solid #9bb0b5; border-radius:5px; }
+.av-save-plan small { display:block; margin-top:5px; }
+#av-saved-plan-rows .actions { white-space:nowrap; }
 </style><link rel="stylesheet" href="/site-editor.css?v=learning1"></head><body><header><nav><a class="brand" href="#"><img data-site-image="logo" alt="" hidden>Ad<span>AI</span></a><a href="#library">Resources</a><a href="#prompt-builder">Prompt Builder</a><a href="#learning">What I’m Learning</a><a href="#church-tech">Church Technology</a><a href="#guardrails">Adventist guardrails</a><a href="#about">About</a></nav></header><main><div class="hero"><div class="wrap"><div class="eyebrow" data-site-text="heroLabel">Built for Adventist ministry</div><h1 data-site-text="heroTitle" data-multiline>AI for ministry.<br>Resources for mission.</h1><p data-site-text="heroDescription">Practical guides, prompts and tools to help every church leader use artificial intelligence with wisdom, confidence and purpose.</p><a class="btn primary" href="#library" data-site-text="explore">Explore resources →</a> <a class="btn" href="#start" data-site-text="start">Start with the basics</a><img data-site-image="hero" alt="" hidden><div class="stats"><div><strong id="count">0</strong><small>Resources</small></div><div><strong>4</strong><small>Ministry roles</small></div><div><strong>Free</strong><small>Open access</small></div></div></div></div><section id="library"><div class="wrap"><div class="eyebrow" data-site-text="libraryLabel">The resource library</div><h2 data-site-text="libraryTitle">Find something useful.</h2><p data-site-text="libraryDescription">Choose your ministry role or search for a topic.</p><input class="search" id="search" type="search" placeholder="Search prompts, sermons, discipleship, administration…" aria-label="Search resources"><div class="filters" id="roles"></div><div class="filters" id="types"></div><div id="results" class="grid"></div></div></section><section class="band" id="start" aria-labelledby="start-here-heading">
   <div class="wrap">
     <div class="eyebrow" data-site-text="startLabel">Start here</div>
@@ -297,6 +302,11 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
+    <form class="av-save-plan" data-av-save-plan hidden>
+      <label>Plan name <input name="planName" maxlength="70" placeholder="Example: Fellowship hall upgrade" required></label>
+      <button type="submit">Save plan</button>
+      <small data-av-plan-status role="status"></small>
+    </form>
     <details class="av-custom-gear" data-av-custom hidden>
       <summary>Add your own gear</summary>
       <form data-av-custom-form class="av-cost-fields">
@@ -328,6 +338,11 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
+    <form class="av-save-plan" data-av-save-plan hidden>
+      <label>Plan name <input name="planName" maxlength="70" placeholder="Example: Fellowship hall upgrade" required></label>
+      <button type="submit">Save plan</button>
+      <small data-av-plan-status role="status"></small>
+    </form>
     <details class="av-custom-gear" data-av-custom hidden>
       <summary>Add your own gear</summary>
       <form data-av-custom-form class="av-cost-fields">
@@ -359,6 +374,11 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     <p data-av-result hidden aria-live="polite"><strong>Final estimated total <span data-av-total></span></strong><br><small data-av-breakdown></small><br><strong data-av-headroom></strong><br><small data-av-savings></small></p>
     <button type="button" data-av-download hidden>Download shopping list (CSV)</button>
     <button type="button" data-av-download-pdf hidden>Download shopping list (PDF)</button>
+    <form class="av-save-plan" data-av-save-plan hidden>
+      <label>Plan name <input name="planName" maxlength="70" placeholder="Example: Fellowship hall upgrade" required></label>
+      <button type="submit">Save plan</button>
+      <small data-av-plan-status role="status"></small>
+    </form>
     <details class="av-custom-gear" data-av-custom hidden>
       <summary>Add your own gear</summary>
       <form data-av-custom-form class="av-cost-fields">
@@ -376,6 +396,18 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   <p><strong>Check the network setup.</strong> For the Tail Air kit, use wired Ethernet and test camera power and the OBS-compatible NDI setup on the church computer before the first Sabbath.</p>
 </div>
 
+<section id="av-saved-plans" hidden aria-labelledby="av-saved-plans-heading">
+  <h4 id="av-saved-plans-heading">Compare saved AV plans</h4>
+  <p>A saved plan keeps the gear and prices as they were when you saved it. Plans are stored in this browser.</p>
+  <div class="tech-table-scroll" tabindex="0" role="region" aria-label="Saved AV plan comparison">
+    <table class="tech-table">
+      <caption>Saved AV plans and final costs</caption>
+      <thead><tr><th scope="col">Plan</th><th scope="col">Setup</th><th scope="col">Final cost</th><th scope="col">Budget</th><th scope="col">Budget check</th><th scope="col">Shopping lists</th><th scope="col">Manage</th></tr></thead>
+      <tbody id="av-saved-plan-rows"></tbody>
+    </table>
+  </div>
+  <p id="av-saved-plans-status" role="status"></p>
+</section>
 <div id="church-purchasing-savings">
   <h4>Before you buy, check nonprofit pricing and sales tax</h4>
   <p>Ask your treasurer or conference office which legal entity should make the purchase and which documents it can share with the vendor. Request a written quote before ordering. A nonprofit discount lowers the price. A sales-tax exemption applies only to qualifying purchases under the relevant state rules. Enter any confirmed discount or exemption in the setup above.</p>
@@ -480,4 +512,4 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   </div>
 </dialog>
-<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=canvas1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=layout2"></script><script src="/av-budget.js?v=8" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=layout2"></script></body></html>
+<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=canvas1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=layout2"></script><script src="/av-budget.js?v=9" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=layout2"></script></body></html>

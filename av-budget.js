@@ -227,31 +227,47 @@
     return items;
   }
 
-  function shoppingList(kit) {
-    const items = shoppingItems(kit);
+  function snapshot(kit, name = "") {
+    return {
+      name,
+      setup: kit.querySelector("h5").textContent.trim(),
+      items: shoppingItems(kit),
+      settings: { ...(adjustments.get(kit.dataset.avKit) ?? zeroAdjustments) },
+      limit: budgetLimit(kit),
+    };
+  }
+
+  function planSummary(plan) {
+    return budgetSummary(plan.items.reduce((sum, item) => sum + item.subtotal, 0), plan.settings);
+  }
+
+  function shoppingList(plan) {
+    const { items } = plan;
     const rows = [["Gear", "Quantity", "Unit price (USD)", "Line total (USD)", "Product link"]];
     for (const {name, quantity, cents, subtotal, url} of items) {
       rows.push([name, String(quantity), (cents / 100).toFixed(2), (subtotal / 100).toFixed(2), url]);
     }
-    const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)), budgetLimit(kit))) {
+    for (const [label, amount] of summaryLines(planSummary(plan), plan.limit)) {
       rows.push([label, "", "", (amount / 100).toFixed(2), ""]);
     }
-    rows.push(["Setup: " + kit.querySelector("h5").textContent.trim(), "", "", "", ""]);
+    rows.push(["Setup: " + plan.setup, "", "", "", ""]);
+    if (plan.name) rows.push(["Plan: " + plan.name, "", "", "", ""]);
     rows.push(["Estimated tax applies to discounted gear only. Shipping is added separately. Installation and licensing are excluded.", "", "", "", ""]);
     return rows.map(row => row.map((cell, index) => '"' + (index !== 3 && /^[\s]*[=+@-]/.test(cell) ? "'" + cell : cell).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
   }
 
-  function downloadShoppingList(kit, pdf = false) {
-    const heading = kit.querySelector("h5").textContent.trim();
+  function downloadShoppingList(plan, pdf = false) {
+    const heading = plan.name ? plan.name + " | " + plan.setup : plan.setup;
+    const slug = plan.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const budget = heading.match(/\$([\d,]+)/)?.[1].replaceAll(",", "");
     const file = pdf
-      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit), budgetLimit(kit))], { type: "application/pdf" })
-      : new Blob(["\uFEFF", shoppingList(kit)], { type: "text/csv;charset=utf-8" });
+      ? new Blob([buildShoppingPDF(heading, plan.items, plan.settings, plan.limit)], { type: "application/pdf" })
+      : new Blob(["\uFEFF", shoppingList(plan)], { type: "text/csv;charset=utf-8" });
     const objectURL = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = objectURL;
-    link.download = "adai-av-shopping-list" + (budget ? "-under-" + budget : "") + (pdf ? ".pdf" : ".csv");
+    const suffix = plan.id ? "-" + (slug || "plan") + "-" + plan.id.slice(0, 8) : (budget ? "-under-" + budget : "");
+    link.download = "adai-av-shopping-list" + suffix + (pdf ? ".pdf" : ".csv");
     document.body.append(link);
     link.click();
     link.remove();
@@ -479,11 +495,106 @@
     kit.querySelector("[data-av-original]").hidden = true;
     kit.querySelector("[data-av-result]").hidden = false;
     const download = kit.querySelector("[data-av-download]");
-    download.addEventListener("click", () => downloadShoppingList(kit));
+    download.addEventListener("click", () => downloadShoppingList(snapshot(kit)));
     download.hidden = false;
     const pdf = kit.querySelector("[data-av-download-pdf]");
-    pdf.addEventListener("click", () => downloadShoppingList(kit, true));
+    pdf.addEventListener("click", () => downloadShoppingList(snapshot(kit), true));
     pdf.hidden = false;
   }
+
+  const plansKey = "adai-av-saved-plans-v1";
+  const comparison = document.getElementById("av-saved-plans");
+  const comparisonRows = document.getElementById("av-saved-plan-rows");
+  const comparisonStatus = document.getElementById("av-saved-plans-status");
+  let plans = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(plansKey));
+    if (Array.isArray(saved)) plans = saved.filter(plan =>
+      typeof plan?.id === "string" && typeof plan.name === "string" && typeof plan.setup === "string" &&
+      Number.isInteger(plan.limit) && plan.limit >= 0 && plan.settings && Array.isArray(plan.items) &&
+      plan.items.every(item => typeof item.name === "string" && typeof item.url === "string" &&
+        Number.isInteger(item.quantity) && Number.isInteger(item.cents) && Number.isInteger(item.subtotal)));
+  } catch {}
+
+  function storePlans(next) {
+    try {
+      localStorage.setItem(plansKey, JSON.stringify(next));
+      plans = next;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function renderPlans() {
+    comparison.hidden = plans.length === 0;
+    comparisonRows.replaceChildren();
+    for (const plan of plans) {
+      const row = document.createElement("tr");
+      const summary = planSummary(plan);
+      const position = budgetPosition(summary.total, plan.limit);
+      const values = [plan.name, plan.setup, money(summary.total), money(plan.limit),
+        position.amount ? money(position.amount) + " " + position.label.toLowerCase() : position.label];
+      values.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? "th" : "td");
+        if (index === 0) cell.scope = "row";
+        cell.textContent = value;
+        row.append(cell);
+      });
+      const exports = document.createElement("td");
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      for (const format of ["PDF", "CSV"]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = format;
+        button.setAttribute("aria-label", "Download " + plan.name + " shopping list as " + format);
+        button.onclick = () => downloadShoppingList(plan, format === "PDF");
+        actions.append(button);
+      }
+      exports.append(actions);
+      const management = document.createElement("td");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove saved plan " + plan.name);
+      remove.onclick = () => {
+        if (!confirm("Remove the saved plan “" + plan.name + "” from this browser?")) return;
+        if (!storePlans(plans.filter(item => item.id !== plan.id))) {
+          comparisonStatus.textContent = "Could not remove the saved plan.";
+          return;
+        }
+        renderPlans();
+        comparisonStatus.textContent = "Removed " + plan.name + ".";
+      };
+      management.append(remove);
+      row.append(exports, management);
+      comparisonRows.append(row);
+    }
+  }
+
+  for (const kit of kits) {
+    const form = kit.querySelector("[data-av-save-plan]");
+    const status = form.querySelector("[data-av-plan-status]");
+    form.onsubmit = event => {
+      event.preventDefault();
+      const name = new FormData(form).get("planName").trim();
+      if (!name || name.length > 70) {
+        status.textContent = "Enter a plan name up to 70 characters.";
+        return;
+      }
+      const plan = { ...snapshot(kit, name), id: crypto.randomUUID() };
+      if (!storePlans([...plans, plan])) {
+        status.textContent = "This browser could not save the plan. You can still download the shopping list.";
+        return;
+      }
+      renderPlans();
+      form.reset();
+      status.textContent = "Saved " + name + ". See Compare saved AV plans below.";
+    };
+    form.hidden = false;
+  }
+  renderPlans();
+
   controls.hidden = false;
 })();
