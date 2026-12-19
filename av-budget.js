@@ -14,6 +14,8 @@
   const costKey = "adai-av-cost-overrides-v1";
   const overrides = new Map();
   const rows = new Map();
+  const customKey = "adai-av-custom-gear-v1";
+  const custom = new Map();
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (Array.isArray(saved)) for (const id of saved) if (gearIds.has(id)) owned.add(id);
@@ -46,7 +48,9 @@
   function addCostControls(kit, input) {
     const item = input.closest(".av-budget-item");
     const key = kit.dataset.avKit + ":" + input.dataset.avItem;
-    const defaults = { cents: Number(input.dataset.price), quantity: 1 };
+    const defaults = { cents: Number(input.dataset.price), quantity: Number(input.dataset.quantity ?? 1) };
+    const previous = overrides.get(":" + input.dataset.avItem);
+    if (previous && !overrides.has(key)) overrides.set(key, previous);
     rows.set(input, { key, defaults });
     const fields = document.createElement("div");
     fields.className = "av-cost-fields";
@@ -131,7 +135,7 @@
     rows.push(["Estimated total", "", "", (total / 100).toFixed(2), ""]);
     rows.push(["Setup: " + kit.querySelector("h5").textContent.trim(), "", "", "", ""]);
     rows.push(["Prices are estimates before tax, shipping, installation, or licensing. Allowances have no product link.", "", "", "", ""]);
-    return rows.map(row => row.map(cell => '"' + cell.replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+    return rows.map(row => row.map(cell => '"' + (/^[\s]*[=+@-]/.test(cell) ? "'" + cell : cell).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
   }
 
   function downloadShoppingList(kit, pdf = false) {
@@ -150,7 +154,7 @@
     setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
   }
 
-  function buildShoppingPDF(heading, items) {
+  function shoppingPDFPage(heading, items, total, page, pageCount) {
     const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
     const operations = [];
     const links = [];
@@ -190,23 +194,40 @@
       y -= Math.max(28, lines.length * 13 + 12);
       rule(y + 12);
     }
-    const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-    text("Estimated total (USD)", 290, y - 10, 12, "F2");
-    text(money(total), 424, y - 10, 12, "F2");
+    if (page === pageCount) {
+      text("Estimated total (USD)", 290, y - 10, 12, "F2");
+      text(money(total), 424, y - 10, 12, "F2");
+    }
+    text("Page " + page + " of " + pageCount, 501, 35, 9);
     text("Prices are estimates before tax, shipping, installation, and licensing.", 42, y - 40, 9);
     text("Items marked as already owned are excluded. Budget allowances may have no product link.", 42, y - 54, 9);
 
-    const stream = operations.join("\n") + "\n";
-    const refs = links.map((_, index) => (index + 7) + " 0 R").join(" ");
+
+    return { stream: operations.join("\n") + "\n", links };
+  }
+
+  function buildShoppingPDF(heading, items) {
+    const pageSize = 9;
+    const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+    const total = items.reduce((sum, item) => sum + item.subtotal, 0);
     const objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
-      "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R /Annots [" + refs + "] >>",
+      "",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-      "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream",
-      ...links,
     ];
+    const kids = [];
+    for (let index = 0; index < pageCount; index++) {
+      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), total, index + 1, pageCount);
+      const pageRef = objects.length + 1;
+      const contentRef = pageRef + 1;
+      const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R").join(" ");
+      kids.push(pageRef + " 0 R");
+      objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " +
+        contentRef + " 0 R /Annots [" + refs + "] >>",
+        "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream", ...links);
+    }
+    objects[1] = "<< /Type /Pages /Count " + pageCount + " /Kids [" + kids.join(" ") + "] >>";
     let pdf = "%PDF-1.4\n";
     const offsets = objects.map((object, index) => {
       const offset = pdf.length;
@@ -224,7 +245,8 @@
     render();
   }
 
-  for (const input of checks) {
+
+  function wireOwned(input) {
     input.closest("label").hidden = false;
     input.addEventListener("change", () => {
       if (input.checked) owned.add(input.dataset.avItem);
@@ -232,12 +254,117 @@
       update();
     });
   }
+
+  function productURL(value) {
+    if (!value || value.length > 2048) return "";
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && !url.username && !url.password && url.href.length <= 2048) return url.href;
+    } catch {}
+    return "";
+  }
+
+  function saveCustom() {
+    try { localStorage.setItem(customKey, JSON.stringify([...custom.values()])); } catch {}
+  }
+
+  function addCustomRow(kit, item) {
+    const row = document.createElement("li");
+    row.className = "av-budget-item";
+    const title = document.createElement("span");
+    const link = item.url ? document.createElement("a") : null;
+    if (link) {
+      link.href = item.url;
+      link.textContent = item.name;
+      title.append(link);
+    } else {
+      title.textContent = item.name;
+    }
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.avItem = item.id;
+    checkbox.dataset.price = item.cents;
+    checkbox.dataset.quantity = item.quantity;
+    checkbox.setAttribute("aria-label", "Already have " + item.name);
+    label.append(checkbox, " Already have");
+    row.append(title, label);
+    kit.querySelector("ul").append(row);
+    checks.push(checkbox);
+    gearIds.add(item.id);
+    addCostControls(kit, checkbox);
+    wireOwned(checkbox);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "av-remove-custom";
+    remove.textContent = "Remove item";
+    remove.setAttribute("aria-label", "Remove " + item.name);
+    remove.onclick = () => {
+      custom.delete(item.id);
+      owned.delete(item.id);
+      gearIds.delete(item.id);
+      overrides.delete(rows.get(checkbox).key);
+      try { localStorage.setItem(costKey, JSON.stringify(Object.fromEntries(overrides))); } catch {}
+      rows.delete(checkbox);
+      checks.splice(checks.indexOf(checkbox), 1);
+      row.remove();
+      saveCustom();
+      update();
+      kit.querySelector("[data-av-custom] summary").focus();
+    };
+    row.append(remove);
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(customKey));
+    const savedOwned = JSON.parse(localStorage.getItem(storageKey));
+    for (const item of Array.isArray(saved) ? saved : []) {
+      const kit = kits.find(candidate => candidate.dataset.avKit === item?.kit);
+      if (!kit || !/^custom-[a-f0-9-]{36}$/.test(item.id) || custom.has(item.id) ||
+          typeof item.name !== "string" || !item.name.trim() || item.name.length > 100 ||
+          !Number.isInteger(item.cents) || item.cents < 0 || item.cents > 100000000 ||
+          !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000) continue;
+      item.url = productURL(item.url);
+      custom.set(item.id, item);
+      addCustomRow(kit, item);
+      if (Array.isArray(savedOwned) && savedOwned.includes(item.id)) owned.add(item.id);
+    }
+  } catch {}
+
   reset.addEventListener("click", () => {
     owned.clear();
     update();
   });
   for (const kit of kits) {
-    for (const input of kit.querySelectorAll("[data-av-item]")) addCostControls(kit, input);
+    for (const input of kit.querySelectorAll("[data-av-item]")) {
+      if (rows.has(input)) continue;
+      addCostControls(kit, input);
+      wireOwned(input);
+    }
+    const form = kit.querySelector("[data-av-custom-form]");
+    const status = form.querySelector("[data-av-custom-status]");
+    form.onsubmit = event => {
+      event.preventDefault();
+      const values = new FormData(form);
+      const name = values.get("gearName").trim();
+      const rawURL = values.get("gearUrl").trim();
+      const url = productURL(rawURL);
+      const cents = readNumber(values.get("gearPrice"), "price");
+      const quantity = readNumber(values.get("gearQuantity"), "quantity");
+      if (!name || name.length > 100 || cents === null || !quantity || (rawURL && !url)) {
+        status.textContent = "Enter a name, valid price and quantity, and an HTTPS link if you have one.";
+        return;
+      }
+      const item = { id: "custom-" + crypto.randomUUID(), kit: kit.dataset.avKit, name, url, cents, quantity };
+      custom.set(item.id, item);
+      addCustomRow(kit, item);
+      saveCustom();
+      render();
+      form.reset();
+      status.textContent = "Added " + name + ".";
+    };
+    kit.querySelector("[data-av-custom]").hidden = false;
   }
   render();
   for (const kit of kits) {
