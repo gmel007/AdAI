@@ -65,7 +65,7 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   .tech-table-scroll { overflow: visible; }
   .tech-table { min-width: 0; width: 100%; }
   .tech-table, .tech-table thead, .tech-table tbody, .tech-table tr, .tech-table th, .tech-table td { display: block; }
-  .tech-table thead th:not([data-sort-category]) { display: none; }
+  .tech-table thead th:not(:first-child) { display: none; }
   .tech-table tbody tr { border: 1px solid #dce5e8; border-radius: 10px; margin-block: 12px; padding: 12px; }
   .tech-table tbody :is(th, td) { border: 0; padding: 4px 0; }
   .tech-table tbody td::before { content: attr(data-label) " · "; font-weight: 700; }
