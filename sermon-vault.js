@@ -27,7 +27,7 @@ const deleteError = get("vault-delete-error");
 let selectedForDeletion;
 
 async function request(params = {}, options = {}) {
-  const url = new URL("/api/sermons", location.origin);
+  const url = new URL(upload ? "/admin?api=sermons" : "/api/sermons", location.origin);
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
   const response = await fetch(url, {
     method: "POST",
@@ -248,12 +248,12 @@ async function load(currentSession, next = null) {
       const response = await request(next ? { cursor: next } : {});
       const result = await response.json();
       if (currentSession !== session) return;
-      canManage = result.canUpload;
+      canManage = Boolean(upload) && result.canUpload;
       for (const item of result.items) {
         if (!deletedEntries.has(item.id) && !items.has(item.id)) items.set(item.id, item);
       }
       cursor = result.cursor;
-      upload.hidden = !canManage;
+      if (upload) upload.hidden = !canManage;
       unlock.hidden = true;
       library.hidden = false;
       renderEntries();
@@ -286,9 +286,9 @@ get("vault-lock").onclick = () => {
   clearFilters();
   results.textContent = "";
   files.replaceChildren();
-  upload.reset();
-  updateEntryFields();
-  upload.hidden = true;
+  upload?.reset();
+  if (upload) updateEntryFields();
+  if (upload) upload.hidden = true;
   library.hidden = true;
   unlock.hidden = false;
   status.textContent = "";
@@ -316,8 +316,8 @@ function updateEntryFields() {
   titleInput.placeholder = isLink ? "Title for this link" : "Uses the filename if left blank";
 }
 
-entryKind.onchange = updateEntryFields;
-upload.onsubmit = event => {
+if (entryKind) entryKind.onchange = updateEntryFields;
+if (upload) upload.onsubmit = event => {
   event.preventDefault();
   const kind = entryKind.value;
   const file = fileInput.files[0];
@@ -354,15 +354,15 @@ function openDeleteDialog(item) {
   deleteInput.focus();
 }
 
-deleteInput.oninput = () => {
+if (deleteInput) deleteInput.oninput = () => {
   deleteSubmit.disabled = deleteInput.value !== "delete";
 };
-deleteCancel.onclick = () => deleteDialog.close();
-deleteDialog.addEventListener("cancel", event => {
+if (deleteCancel) deleteCancel.onclick = () => deleteDialog.close();
+deleteDialog?.addEventListener("cancel", event => {
   if (deleteCancel.disabled) event.preventDefault();
 });
 
-deleteForm.onsubmit = async event => {
+if (deleteForm) deleteForm.onsubmit = async event => {
   event.preventDefault();
   if (!selectedForDeletion || deleteInput.value !== "delete" || deleteCancel.disabled) return;
   const item = selectedForDeletion;
@@ -424,11 +424,11 @@ async function openEditDialog(item) {
   }
 }
 
-editCancel.onclick = () => editDialog.close();
-editDialog.addEventListener("cancel", event => {
+if (editCancel) editCancel.onclick = () => editDialog.close();
+editDialog?.addEventListener("cancel", event => {
   if (editCancel.disabled) event.preventDefault();
 });
-editForm.onsubmit = async event => {
+if (editForm) editForm.onsubmit = async event => {
   event.preventDefault();
   if (!editing || editSave.disabled) return;
   const item = editing;

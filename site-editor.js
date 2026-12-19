@@ -232,7 +232,7 @@ function initialize() {
     controls.inert = true;
     status.textContent = "Publishing…";
     try {
-      const response = await fetch("/api/design", {
+      const response = await fetch("/admin?api=design", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ design: draft, revision: draftRevision }),

@@ -11,7 +11,7 @@ command = "mkdir -p dist && cp app.js resources.js resources.json _headers site-
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/api/resources", "/api/design", "/api/sermons", "/api/learning", "/api/prompt-catalog"]
+run_worker_first = ["/api/resources", "/api/design", "/api/sermons", "/api/learning", "/api/prompt-catalog", "/admin"]
 
 [[kv_namespaces]]
 binding = "RESOURCES"

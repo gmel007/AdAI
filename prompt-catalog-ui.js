@@ -111,7 +111,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
       : missing ? "Required answers remaining: " + missing : "";
   }
 
-  previewCopy.onclick = async () => {
+  if (previewCopy) previewCopy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(previewOutput.value);
       copyStatus.textContent = "Copied ✓";
@@ -308,6 +308,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     changeMenu();
   }
 
+  if (dialog) {
   moveUp.onclick = () => move(-1);
   moveDown.onclick = () => move(1);
   toggle.onclick = () => {
@@ -368,7 +369,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     updateMenuControls();
     status.textContent = "Publishing…";
     try {
-      const response = await fetch("/api/prompt-catalog", {
+      const response = await fetch("/admin?api=prompt-catalog", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
         body: JSON.stringify({ design: catalog, revision }),
@@ -420,6 +421,8 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     populate(id);
     status.textContent = "Option published.";
   };
+
+  }
 
   return {
     selectGroup(group) {

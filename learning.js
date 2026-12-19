@@ -17,7 +17,7 @@ let current = null;
 let editing = null;
 
 async function request(params = {}, options) {
-  const url = new URL("/api/learning", location.origin);
+  const url = new URL(options?.method === "PUT" ? "/admin?api=learning" : "/api/learning", location.origin);
   for (const [key, val] of Object.entries(params)) url.searchParams.set(key, val);
   const response = await fetch(url, options);
   const result = await response.json();
@@ -118,9 +118,10 @@ function openEditor(post = null) {
   editor.showModal();
 }
 
+get("close-learning-reader").onclick = () => reader.close();
+if (form) {
 get("add-learning-post").onclick = () => openEditor();
 get("edit-learning-post").onclick = () => { if (current) openEditor(current); };
-get("close-learning-reader").onclick = () => reader.close();
 get("close-learning-editor").onclick = () => { if (!publish.disabled) editor.close(); };
 editor.addEventListener("cancel", event => { if (publish.disabled) event.preventDefault(); });
 editor.addEventListener("close", () => { token.value = ""; });
@@ -159,3 +160,5 @@ form.onsubmit = async event => {
   }
 };
 
+
+}

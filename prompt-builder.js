@@ -1,4 +1,4 @@
-import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=launch1";
+import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=access1";
 
 export const templates = {
   announcement: ({ event, details, audience, format }) => `Write a church announcement for ${audience}.

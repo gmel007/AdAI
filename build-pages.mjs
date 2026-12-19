@@ -32,19 +32,18 @@ const pageScripts = {
   "prompt-builder": ["prompt-builder.js"],
   learning: ["learning.js"],
   "": ["start-prompts.js"],
+  start: ["start-prompts.js"],
   "church-tech": ["av-budget.js", "category-sort.js"],
 };
 const pageDialogs = {
-  library: ["reader", "admin"],
-  "prompt-builder": ["prompt-admin"],
-  learning: ["learning-reader", "learning-editor"],
+  library: ["reader"],
+  learning: ["learning-reader"],
 };
-const tools = {
-  "edit-site": [null, "/site-preview?edit=1"],
-  manage: ["library", "/resources#manage"],
-  "manage-prompts": ["prompt-builder", "/prompt-builder#manage-prompts"],
-  "add-learning-post": ["learning", "/learning#add-learning-post"],
-};
+const adminIds = new Set(["edit-site", "manage", "manage-prompts", "add-learning-post", "edit-learning-post"]);
+function stripControls(html) {
+  return html.replace(/<button id="([^"]+)"[^>]*>[^<]*<\/button>/g,
+    (button, id) => adminIds.has(id) ? "" : button);
+}
 const normalizeLinks = (html, page) => html.replace(/href="#([^"]*)"/g, (full, anchor) => {
   if (!anchor) return 'href="/"';
   if (["start", "ethics"].includes(anchor)) return 'href="/#' + anchor + '"';
@@ -76,10 +75,8 @@ function renderPage(page, title, body) {
     const script = src.replace(/^\//, "").split("?")[0];
     return script === "site-editor.js" || pageScripts[page]?.includes(script) ? full : "";
   });
-  html = html.replace(/<button id="([^"]+)" type="button">([^<]+)<\/button>/g, (full, id, label) => {
-    if (!Object.hasOwn(tools, id) || tools[id][0] === page) return full;
-    return '<a class="btn" href="' + tools[id][1] + '">' + label + "</a>";
-  });
+  html = stripControls(html);
+  html = html.replace('aria-label="Site tools">', 'aria-label="Site tools"><a class="btn" href="/admin">Admin sign-in</a>');
   if (page) {
     const current = routes[page][0];
     html = html.replace(/<nav>[\s\S]*?<\/nav>/, nav =>
@@ -97,11 +94,26 @@ writeFileSync("dist/index.html", home.replace("</head>", redirects + "</head>"))
 for (const [id, body] of pages) {
   const [path, title] = routes[id];
   const heading = body.replace(/<h2(\b[^>]*)>([\s\S]*?)<\/h2>/, "<h1$1>$2</h1>");
-  const html = renderPage(id, title, heading).replace(/<script type="module" src="\/site-editor\.js[^"]*"><\/script>/,
-    match => match + '<script>document.addEventListener("DOMContentLoaded",()=>{const id=location.hash.slice(1);if(["manage","manage-prompts","add-learning-post"].includes(id))document.getElementById(id)?.click();});</script>');
-  writeFileSync("dist" + path + ".html", html);
+  writeFileSync("dist" + path + ".html", renderPage(id, title, heading));
 }
 
-const preview = source.replace("</head>", '<meta name="robots" content="noindex"></head>')
+const admin = normalizeLinks(source, "")
+  .replace("</head>", '<meta name="robots" content="noindex"></head>')
+  .replace(/<title>[^<]*<\/title>/, "<title>AdAI administration</title>")
+  .replace("<main>", '<main><section><div class="wrap"><h1>AdAI administration</h1><p>Use the editor controls below to manage the site.</p><p><a href="/admin?view=vault">Manage the Sermon vault</a></p></div></section>')
+  .replace('src="resources.js"', 'src="/resources.js"').replace('src="app.js"', 'src="/app.js"');
+
+const excluded = new Set(["admin", "site-editor", "prompt-admin", "learning-editor"]);
+const preview = stripControls(source).replace("</head>", '<meta name="robots" content="noindex"></head>')
+  .replace(/<dialog\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/dialog>/g,
+    (dialog, id) => excluded.has(id) ? "" : dialog)
   .replace(/<a class="brand" href="#">/, '<a class="brand" href="/">');
 writeFileSync("dist/site-preview.html", preview);
+
+const vault = readFileSync("sermon-vault.html", "utf8");
+const publicVault = vault.replace("Vault code or administrator key", "Vault code")
+  .replace(/<form id="vault-upload"[\s\S]*?<\/form>/, "")
+  .replace(/<dialog id="vault-(?:edit|delete)-dialog"[\s\S]*?<\/dialog>/g, "");
+writeFileSync("dist/sermon-vault.html", publicVault);
+writeFileSync("admin-pages.generated.js", "export const adminPage = " + JSON.stringify(admin) +
+  ";\nexport const adminVault = " + JSON.stringify(vault) + ";\n");

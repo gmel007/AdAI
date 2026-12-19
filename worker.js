@@ -1,28 +1,48 @@
 export { CredentialGuard } from "./credential-guard.js";
 
 import { onRequest } from "./functions/api/resources.js";
-
 import { siteDesign } from "./site-design-api.js";
-
 import { sermonVault } from "./sermon-vault-api.js";
-
 import { learning } from "./learning-api.js";
-
 import { normalizePromptCatalog } from "./prompt-catalog.js";
+import { hasAdminAccess } from "./admin-access.js";
+import { adminPage, adminVault } from "./admin-pages.generated.js";
 
 const prompts = { key: "prompt-catalog-v1", initial: [], normalize: normalizePromptCatalog };
+const endpoints = new Map([
+  ["sermons", sermonVault],
+  ["learning", learning],
+  ["prompt-catalog", (request, env) => siteDesign(request, env, prompts)],
+  ["design", siteDesign],
+  ["resources", (request, env) => onRequest({ request, env })],
+]);
+const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+const denied = () => Response.json({ error: "Cloudflare Access sign-in is required for this action." },
+  { status: 403, headers: privateHeaders });
 
 export default {
-  fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/api/sermons") return sermonVault(request, env);
-    if (pathname === "/api/learning") return learning(request, env);
-    if (pathname === "/api/prompt-catalog") return siteDesign(request, env, prompts);
-    if (pathname === "/api/design") return siteDesign(request, env);
-    if (pathname === "/api/resources") {
-      return onRequest({ request, env });
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/admin") {
+      if (!await hasAdminAccess(request)) return denied();
+      const api = url.searchParams.get("api");
+      if (api !== null) {
+        const handler = endpoints.get(api);
+        return handler ? handler(request, env) : new Response("Not found", { status: 404 });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") return denied();
+      return new Response(request.method === "HEAD" ? null
+        : url.searchParams.get("view") === "vault" ? adminVault : adminPage, {
+        headers: { ...privateHeaders, "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "SAMEORIGIN" },
+      });
     }
-
+    if (url.pathname.startsWith("/api/")) {
+      const name = url.pathname.slice(5);
+      const handler = endpoints.get(name);
+      if (!handler) return new Response("Not found", { status: 404 });
+      if (name === "sermons" ? request.method !== "POST" : request.method !== "GET") return denied();
+      return handler(request, env);
+    }
     return env.ASSETS.fetch(request);
   },
 };
