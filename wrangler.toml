@@ -6,7 +6,7 @@ preview_urls = false
 keep_vars = true
 
 [build]
-command = "mkdir -p dist && cp index.html app.js resources.js resources.json _headers site-editor.css site-editor.js site-schema.js sermon-vault.html sermon-vault.css sermon-vault.js learning.js prompt-builder.js dist/"
+command = "mkdir -p dist && cp index.html app.js resources.js resources.json _headers site-editor.css site-editor.js site-schema.js sermon-vault.html sermon-vault.css sermon-vault.js learning.js prompt-builder.js church-av-comparison.csv dist/"
 
 [assets]
 directory = "./dist"
