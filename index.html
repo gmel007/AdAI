@@ -30,6 +30,13 @@
 .av-budget-item label { display:block; font-size:.87rem; padding-block:3px; cursor:pointer; }
 .av-budget-item label[hidden], .av-budget-controls[hidden] { display:none; }
 .av-budget-item label input { margin-right:4px; }
+
+#prompt-admin { width: min(1080px, 94vw); }
+.prompt-admin-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+#prompt-admin-preview { background: #f7f9fa; border: 1px solid #dce5e8; border-radius: 10px; padding: 16px; margin-top: 8px; }
+#prompt-admin-preview h3 { margin-top: 0; }
+#prompt-preview-output { resize: vertical; }
+@media (max-width: 760px) { .prompt-admin-layout { grid-template-columns: 1fr; gap: 12px; } }
 </style><link rel="stylesheet" href="/site-editor.css?v=learning1"></head><body><header><nav><a class="brand" href="#"><img data-site-image="logo" alt="" hidden>Ad<span>AI</span></a><a href="#library">Resources</a><a href="#prompt-builder">Prompt Builder</a><a href="#start">Start Here</a><a href="#learning">What I’m Learning</a><a href="#church-tech">Church Technology</a><a href="#ethics">Responsible AI</a><a href="#about">About</a></nav></header><main><div class="hero"><div class="wrap"><div class="eyebrow" data-site-text="heroLabel">Built for Adventist ministry</div><h1 data-site-text="heroTitle" data-multiline>AI for ministry.<br>Resources for mission.</h1><p data-site-text="heroDescription">Practical guides, prompts and tools to help every church leader use artificial intelligence with wisdom, confidence and purpose.</p><a class="btn primary" href="#library" data-site-text="explore">Explore resources →</a> <a class="btn" href="#start" data-site-text="start">Start with the basics</a><img data-site-image="hero" alt="" hidden><div class="stats"><div><strong id="count">0</strong><small>Resources</small></div><div><strong>4</strong><small>Ministry roles</small></div><div><strong>Free</strong><small>Open access</small></div></div></div></div><section id="library"><div class="wrap"><div class="eyebrow" data-site-text="libraryLabel">The resource library</div><h2 data-site-text="libraryTitle">Find something useful.</h2><p data-site-text="libraryDescription">Choose your ministry role or search for a topic.</p><input class="search" id="search" type="search" placeholder="Search prompts, sermons, discipleship, administration…" aria-label="Search resources"><div class="filters" id="roles"></div><div class="filters" id="types"></div><div id="results" class="grid"></div></div></section><section class="band" id="start" aria-labelledby="start-here-heading">
   <div class="wrap">
     <div class="eyebrow" data-site-text="startLabel">Start here</div>
@@ -284,6 +291,7 @@
   <div class="actions" aria-label="Menu order">
     <button id="prompt-admin-move-up" type="button" disabled>Move up</button><button id="prompt-admin-move-down" type="button" disabled>Move down</button><button id="prompt-admin-toggle" type="button" disabled>Remove from menu</button>
   </div>
+  <div class="prompt-admin-layout">
   <form id="prompt-admin-form">
     <label for="prompt-admin-title">Option name</label><input id="prompt-admin-title" maxlength="80" required>
     <label for="prompt-admin-instructions">What should the AI do?</label>
@@ -296,5 +304,14 @@
     <button id="prompt-admin-publish-menu" type="button" disabled>Publish menu changes</button><button id="prompt-admin-discard-menu" type="button" disabled>Discard menu changes</button>
     <p id="prompt-admin-status" role="status"></p>
   </form>
+  <div id="prompt-admin-preview" role="region" aria-labelledby="prompt-preview-heading">
+    <h3 id="prompt-preview-heading">Live preview</h3>
+    <p>Try the questions in order. Preview answers are only used here.</p>
+    <div id="prompt-preview-fields"></div>
+    <label for="prompt-preview-output">Finished prompt</label>
+    <textarea id="prompt-preview-output" rows="12" readonly></textarea>
+    <p id="prompt-preview-status"></p>
+  </div>
+  </div>
 </dialog>
-<script type="module" src="/prompt-builder.js?v=robinson1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=2" defer></script><script type="module" src="/category-sort.js"></script></body></html>
+<script type="module" src="/prompt-builder.js?v=preview1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script><script src="/av-budget.js?v=2" defer></script><script type="module" src="/category-sort.js"></script></body></html>

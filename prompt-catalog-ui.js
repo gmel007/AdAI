@@ -16,6 +16,10 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   const picker = get("prompt-admin-picker");
   const formOptions = get("prompt-admin-form");
   const rows = get("prompt-admin-fields");
+  const previewFields = get("prompt-preview-fields");
+  const previewOutput = get("prompt-preview-output");
+  const previewStatus = get("prompt-preview-status");
+  const previewAnswers = new WeakMap();
   const status = get("prompt-admin-status");
   const publish = get("prompt-admin-publish");
   const token = get("prompt-admin-token");
@@ -59,6 +63,68 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     container.append(label);
   }
 
+  function answerField(field, index) {
+    const input = node(field.kind === "text" ? "input" : field.kind);
+    input.name = "custom-" + index;
+    input.required = field.required;
+    if (field.kind === "select") {
+      input.add(new Option("Select an option", ""));
+      for (const choice of field.choices) input.add(new Option(choice, choice));
+    } else {
+      input.maxLength = field.kind === "textarea" ? 2000 : 240;
+      if (field.kind === "textarea") input.rows = 3;
+    }
+    return input;
+  }
+
+  function readDraft() {
+    return {
+      id: editing.id,
+      title: get("prompt-admin-title").value.trim(),
+      instructions: get("prompt-admin-instructions").value.trim(),
+      fields: [...rows.children].map((row, index) => {
+        const field = row.read();
+        return { ...field, label: field.label.trim() || "Question " + (index + 1) };
+      }),
+    };
+  }
+
+  function assemblePrompt(option, values) {
+    const customized = buildCustomPrompt(option, values);
+    return option.id === "sermon" && option.instructions !== instructions.sermon
+      ? customized + "\n\nPreaching framework: " + instructions.sermon
+      : customized;
+  }
+
+  function updatePreviewOutput() {
+    const draft = readDraft();
+    const values = Object.fromEntries([...previewFields.querySelectorAll("[name]")].map(input =>
+      [input.name, input.value.trim()],
+    ));
+    const missing = draft.fields.filter((field, index) => field.required && !values["custom-" + index]).length;
+    previewOutput.value = draft.instructions ? assemblePrompt(draft, values) : "";
+    previewStatus.textContent = !draft.instructions ? "Add instructions to see a finished prompt."
+      : missing ? "Required answers remaining: " + missing : "";
+  }
+
+  function renderPreview() {
+    if (!editing) return;
+    const draft = readDraft();
+    previewFields.replaceChildren();
+    [...rows.children].forEach((row, index) => {
+      const field = draft.fields[index];
+      const input = answerField(field, index);
+      input.value = previewAnswers.get(row) ?? "";
+      const label = (index + 1) + ". " + field.label + (field.required ? " (required)" : "");
+      labeled(previewFields, label, input);
+      input.addEventListener("input", () => {
+        previewAnswers.set(row, input.value);
+        updatePreviewOutput();
+      });
+    });
+    updatePreviewOutput();
+  }
+
   function enterCatalog(catalog) {
     savedMenu = catalog;
     published = new Map(catalog.options.map(option => [option.id, option]));
@@ -80,16 +146,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
       group.dataset.promptCustom = "";
       group.append(node("legend", option.title));
       option.fields.forEach((field, index) => {
-        const input = node(field.kind === "text" ? "input" : field.kind);
-        input.name = "custom-" + index;
-        input.required = field.required;
-        if (field.kind === "select") {
-          input.add(new Option("Select an option", ""));
-          for (const choice of field.choices) input.add(new Option(choice, choice));
-        } else {
-          input.maxLength = field.kind === "textarea" ? 2000 : 240;
-          if (field.kind === "textarea") input.rows = 3;
-        }
+        const input = answerField(field, index);
         labeled(group, field.label, input);
       });
       form.querySelector("button[type=submit]").before(group);
@@ -158,7 +215,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     labeled(row, "Required answer", required);
     const remove = node("button", "Remove question");
     remove.type = "button";
-    remove.onclick = () => { row.remove(); updateQuestionOrder(); dirty = true; };
+    remove.onclick = () => { row.remove(); updateQuestionOrder(); renderPreview(); dirty = true; };
     const actions = node("div");
     actions.className = "actions";
     for (const direction of ["up", "down"]) {
@@ -171,6 +228,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
         if (direction === "up") other.before(row);
         else other.after(row);
         updateQuestionOrder();
+        renderPreview();
         (button.disabled ? actions.querySelector("button:not(:disabled)") : button)?.focus();
         dirty = true;
       };
@@ -193,6 +251,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     rows.replaceChildren();
     if (editing.fields.length) editing.fields.forEach(fieldRow);
     else fieldRow();
+    renderPreview();
     dirty = false;
   }
 
@@ -270,12 +329,18 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   get("prompt-admin-add-field").onclick = () => {
     if (rows.children.length >= 10) { status.textContent = "Each option can have up to 10 questions."; return; }
     fieldRow();
+    renderPreview();
     dirty = true;
   };
   get("close-prompt-admin").onclick = () => { if (!publish.disabled) dialog.close(); };
   dialog.addEventListener("cancel", event => { if (publish.disabled) event.preventDefault(); });
   dialog.addEventListener("close", () => { token.value = ""; });
-  formOptions.addEventListener("input", event => { if (event.target !== token) dirty = true; });
+  formOptions.addEventListener("input", event => {
+    if (event.target === token) return;
+    dirty = true;
+    if (rows.contains(event.target)) renderPreview();
+    else if (event.target.id === "prompt-admin-instructions") updatePreviewOutput();
+  });
   async function send(catalog) {
     if (!loaded) { status.textContent = "Publishing storage is unavailable."; return false; }
     if (!token.value) { status.textContent = "Enter your administrator key."; token.focus(); return false; }
@@ -348,10 +413,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     build(values) {
       const option = published.get(task.value);
       if (!option) return originalTemplates[task.value](values);
-      const customized = buildCustomPrompt(option, values);
-      return task.value === "sermon" && option.instructions !== instructions.sermon
-        ? customized + "\n\nPreaching framework: " + instructions.sermon
-        : customized;
+      return assemblePrompt(option, values);
     },
   };
 }
