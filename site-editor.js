@@ -1,6 +1,6 @@
-import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=layout2";
-import { applyHomeLayout, composeHomeBlocks, blockTypes, homeBlocks, safeBlockUrl } from "./home-layout.js?v=canvas1";
-import { createPreviewCanvas } from "./preview-canvas.js?v=canvas1";
+import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=menu1";
+import { applyHomeLayout, composeHomeBlocks, blockTypes, homeBlocks, homeSectionFields, safeBlockUrl } from "./home-layout.js?v=menu1";
+import { createPreviewCanvas } from "./preview-canvas.js?v=menu1";
 
 const fields = Object.fromEntries([...document.querySelectorAll("[data-site-text]")]
   .map(element => [element.dataset.siteText, element]));
@@ -26,7 +26,6 @@ function writeText(element, value) {
 
 function apply(design) {
   const canvas = document.getElementById("home-blocks");
-  if (canvas) applyHomeLayout(canvas, design, isPreview);
   for (const [key, element] of Object.entries(fields)) {
     writeText(element, design.text[key] ?? defaults[key]);
   }
@@ -58,6 +57,7 @@ function apply(design) {
     if (design.images[key]) image.src = design.images[key];
     else image.removeAttribute("src");
   }
+  if (canvas) applyHomeLayout(canvas, design, isPreview, writeText);
 }
 
 if (isPreview) {
@@ -146,7 +146,24 @@ function initialize() {
       remember(false);
       return;
     }
+    if (action === "section-text") {
+      const block = draft.homeContent?.find(item => item.id === id && item.type === "section");
+      if (block && homeSectionFields[block.template].includes(key) &&
+          typeof value === "string" && value.length <= 800) {
+        block.fields[key] = value;
+        remember(false);
+      }
+      return;
+    }
     const order = [...(draft.layout ?? Object.keys(homeBlocks))];
+    if (action === "delete" && order.includes(id)) {
+      if (!confirm("Delete this block from the homepage draft?")) return;
+      draft.layout = order.filter(item => item !== id);
+      draft.homeContent = (draft.homeContent ?? []).filter(item => item.id !== id);
+      renderHomeOrderControls();
+      remember();
+      return;
+    }
     if (action === "move" && id !== target && order.includes(id) && order.includes(target)) {
       order.splice(order.indexOf(id), 1);
       order.splice(order.indexOf(target) + (after === true ? 1 : 0), 0, id);
@@ -154,10 +171,26 @@ function initialize() {
       renderHomeOrderControls();
       remember();
     }
-    if (action === "add" && Object.hasOwn(blockTypes, kind) && (draft.homeContent?.length ?? 0) < 24) {
+    if ((draft.homeContent?.length ?? 0) >= 24) return;
+    if (action === "add" && Object.hasOwn(blockTypes, kind)) {
       const newId = "block-" + crypto.randomUUID();
       draft.homeContent = [...(draft.homeContent ?? []), { id: newId, type: kind, text: "", url: "" }];
-      draft.layout = [...order, newId];
+      const index = order.indexOf(id);
+      order.splice(index < 0 ? order.length : index + (after === true ? 1 : 0), 0, newId);
+      draft.layout = order;
+      renderHomeOrderControls();
+      remember(true, newId);
+    }
+    if (action === "duplicate" && order.includes(id)) {
+      const newId = "block-" + crypto.randomUUID();
+      const existing = draft.homeContent?.find(item => item.id === id);
+      const copy = existing ? { ...structuredClone(existing), id: newId } : {
+        id: newId, type: "section", template: id,
+        fields: Object.fromEntries(homeSectionFields[id].map(key => [key, draft.text[key] ?? defaults[key] ?? ""])),
+      };
+      draft.homeContent = [...(draft.homeContent ?? []), copy];
+      order.splice(order.indexOf(id) + 1, 0, newId);
+      draft.layout = order;
       renderHomeOrderControls();
       remember(true, newId);
     }

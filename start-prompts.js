@@ -1,5 +1,6 @@
-for (const button of document.querySelectorAll("[data-copy-start]")) {
-  button.onclick = async () => {
+document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-copy-start]");
+    if (!button) return;
     const target = document.getElementById(button.dataset.copyStart);
     const feedback = button.nextElementSibling;
     try {
@@ -8,5 +9,4 @@ for (const button of document.querySelectorAll("[data-copy-start]")) {
     } catch {
       feedback.textContent = "Select and copy the prompt above.";
     }
-  };
-}
+});

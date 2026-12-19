@@ -1,4 +1,4 @@
-import { blockTypes, homeBlocks, renderBlock, safeBlockUrl } from "./home-layout.js?v=canvas1";
+import { blockTypes, homeBlocks, blockName, renderBlock, safeBlockUrl } from "./home-layout.js?v=menu1";
 
 export function createPreviewCanvas(canvas, writeText) {
   if (!canvas) return { render() {} };
@@ -40,7 +40,7 @@ export function createPreviewCanvas(canvas, writeText) {
     const panel = document.createElement("div");
     panel.className = "preview-block-editor";
     const heading = document.createElement("strong");
-    heading.textContent = custom ? blockTypes[custom.type] : homeBlocks[id];
+    heading.textContent = custom ? blockName(custom) : homeBlocks[id];
     panel.append(heading, button("Done", () => {
       panel.remove();
       block.classList.remove("is-preview-selected");
@@ -62,7 +62,7 @@ export function createPreviewCanvas(canvas, writeText) {
     }
 
     let focused;
-    if (custom) {
+    if (custom && custom.type !== "section") {
       function change(key, value) {
         custom[key] = value;
         send({ action: "custom", id, key, value });
@@ -90,11 +90,11 @@ export function createPreviewCanvas(canvas, writeText) {
       const editable = field || block.querySelector("h1[data-site-text], h2[data-site-text], [data-site-text]");
       if (editable) {
         const name = editable.dataset.siteText;
-        const current = design.text[name] ?? (editable.hasAttribute("data-multiline") ? editable.innerText : editable.textContent);
+        const current = (custom?.fields ?? design.text)[name] ?? (editable.hasAttribute("data-multiline") ? editable.innerText : editable.textContent);
         focused = fieldControl("Text", current.trim(), value => {
-          design.text[name] = value;
+          (custom?.fields ?? design.text)[name] = value;
           writeText(editable, value);
-          send({ action: "text", id, key: name, value });
+          send({ action: custom ? "section-text" : "text", id, key: name, value });
         });
       }
     }
@@ -136,7 +136,8 @@ export function createPreviewCanvas(canvas, writeText) {
       if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
       event.preventDefault();
       const block = handle.closest(".preview-canvas-block");
-      const target = event.key === "ArrowUp" ? block.previousElementSibling : block.nextElementSibling;
+      const visible = [...canvas.children].filter(item => !item.hidden);
+      const target = visible[visible.indexOf(block) + (event.key === "ArrowUp" ? -1 : 1)];
       if (target) send({ action: "move", id, target: idFor(target), after: event.key === "ArrowDown" });
     });
   }
@@ -148,11 +149,12 @@ export function createPreviewCanvas(canvas, writeText) {
       canvas.querySelectorAll(".preview-block-tools,.preview-block-editor").forEach(el => el.remove());
       canvas.querySelectorAll(".is-preview-selected").forEach(el => el.classList.remove("is-preview-selected"));
       for (const block of canvas.children) {
+        if (block.hidden) continue;
         const id = idFor(block);
         const custom = design.homeContent?.find(item => item.id === id);
-        const name = homeBlocks[id] ?? blockTypes[custom.type];
+        const name = homeBlocks[id] ?? blockName(custom);
         block.classList.add("preview-canvas-block");
-        if (custom) {
+        if (custom && custom.type !== "section") {
           const body = document.createElement("div");
           body.className = "preview-custom-body";
           body.append(...block.childNodes);
@@ -167,7 +169,37 @@ export function createPreviewCanvas(canvas, writeText) {
         attachHandle(handle, id);
         const edit = button("Edit " + name, () => selection(block));
         edit.className = "preview-block-edit";
-        tools.append(handle, edit);
+        const menu = document.createElement("details");
+        menu.className = "preview-block-menu";
+        const summary = document.createElement("summary");
+        summary.textContent = "⋯";
+        summary.setAttribute("aria-label", "Block options for " + name);
+        const commands = document.createElement("div");
+        const insertType = document.createElement("select");
+        insertType.setAttribute("aria-label", "Block type to insert");
+        for (const [type, label] of Object.entries(blockTypes)) insertType.add(new Option(label, type));
+        const duplicate = button("Duplicate", () => send({ action: "duplicate", id }));
+        const above = button("Insert above", () => send({ action: "add", id, kind: insertType.value, after: false }));
+        const below = button("Insert below", () => send({ action: "add", id, kind: insertType.value, after: true }));
+        const canAdd = (design.homeContent?.length ?? 0) < 24;
+        duplicate.disabled = above.disabled = below.disabled = !canAdd;
+        const remove = button("Delete", () => send({ action: "delete", id }));
+        commands.append(duplicate, insertType, above, below, remove);
+        menu.append(summary, commands);
+        menu.addEventListener("keydown", event => {
+          if (event.key === "Escape" && menu.open) {
+            event.preventDefault();
+            event.stopPropagation();
+            menu.open = false;
+            summary.focus();
+          }
+        });
+        menu.addEventListener("toggle", () => {
+          if (menu.open) for (const other of canvas.querySelectorAll(".preview-block-menu[open]")) {
+            if (other !== menu) other.open = false;
+          }
+        });
+        tools.append(handle, edit, menu);
         block.prepend(tools);
         block.onclick = event => {
           const target = event.target;
