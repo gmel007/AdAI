@@ -1,8 +1,11 @@
 export function normalizePromptCatalog(value) {
-  if (!Array.isArray(value) || value.length > 50) return null;
+  const options = Array.isArray(value) ? value : value?.options;
+  const order = Array.isArray(value) ? [] : value?.order;
+  const removed = Array.isArray(value) ? [] : value?.removed;
+  if (!Array.isArray(options) || options.length > 50 || !validIds(order) || !validIds(removed)) return null;
   const ids = new Set();
   const catalog = [];
-  for (const option of value) {
+  for (const option of options) {
     const { id, title, instructions, fields } = option ?? {};
     if (typeof id !== "string" || !/^[a-z0-9-]{1,50}$/.test(id) || ids.has(id) ||
         !validText(title, 80) || !validText(instructions, 3000) ||
@@ -20,7 +23,17 @@ export function normalizePromptCatalog(value) {
     }
     catalog.push({ id, title: title.trim(), instructions: instructions.trim(), fields: cleanFields });
   }
-  return catalog;
+  return { options: catalog, order: [...order], removed: [...removed] };
+}
+
+function validIds(ids) {
+  return Array.isArray(ids) && ids.length <= 57 && new Set(ids).size === ids.length &&
+    ids.every(id => typeof id === "string" && /^[a-z0-9-]{1,50}$/.test(id));
+}
+
+export function promptMenuOrder(catalog, knownIds) {
+  const known = new Set(knownIds);
+  return [...new Set([...catalog.order.filter(id => known.has(id)), ...knownIds])];
 }
 
 function validText(value, max) {

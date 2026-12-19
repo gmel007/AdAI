@@ -1,4 +1,4 @@
-import { buildCustomPrompt, normalizePromptCatalog } from "./prompt-catalog.js";
+import { buildCustomPrompt, normalizePromptCatalog, promptMenuOrder } from "./prompt-catalog.js?v=order1";
 
 const instructions = {
   announcement: "Write a warm, clear church announcement for the audience and format provided. Preserve dates, times, locations, and signup instructions. For websites, include a short headline and scannable event details.",
@@ -19,6 +19,11 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   const status = get("prompt-admin-status");
   const publish = get("prompt-admin-publish");
   const token = get("prompt-admin-token");
+  const publishMenu = get("prompt-admin-publish-menu");
+  const moveUp = get("prompt-admin-move-up");
+  const moveDown = get("prompt-admin-move-down");
+  const toggle = get("prompt-admin-toggle");
+  const discardMenu = get("prompt-admin-discard-menu");
   const defaults = new Map([...task.options].map(option => {
     const id = option.value;
     const group = [...form.querySelectorAll("[data-prompt-fields]")].find(el => el.dataset.promptFields === id);
@@ -32,6 +37,11 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   }));
 
   let published = new Map();
+  let savedMenu = { options: [], order: [], removed: [] };
+  let menuOrder = [...defaults.keys()];
+  let removed = new Set();
+  let menuDirty = false;
+  let saving = false;
   let revision = null;
   let loaded = false;
   let editing = null;
@@ -50,22 +60,20 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   }
 
   function enterCatalog(catalog) {
-    published = new Map(catalog.map(option => [option.id, option]));
+    savedMenu = catalog;
+    published = new Map(catalog.options.map(option => [option.id, option]));
+    menuOrder = promptMenuOrder(catalog, [...new Set([...defaults.keys(), ...published.keys()])]);
+    removed = new Set(catalog.removed);
+    menuDirty = false;
     const active = task.value;
     for (const group of form.querySelectorAll("[data-prompt-custom]")) group.remove();
-    for (const option of task.options) option.hidden = published.has(option.value);
-    for (const option of [...task.querySelectorAll("[data-prompt-custom]")]) option.remove();
+    task.replaceChildren();
 
-    for (const option of published.values()) {
-      const original = [...task.options].find(item => item.value === option.id);
-      if (original) {
-        original.hidden = false;
-        original.textContent = option.title;
-      } else {
-        const choice = new Option(option.title, option.id);
-        choice.dataset.promptCustom = "";
-        task.add(choice);
-      }
+    for (const id of menuOrder) {
+      if (removed.has(id)) continue;
+      const option = published.get(id) ?? defaults.get(id);
+      task.add(new Option(option.title, id));
+      if (!published.has(id)) continue;
 
       const group = node("fieldset");
       group.dataset.promptFields = option.id;
@@ -159,15 +167,61 @@ export function setupPromptCatalog(form, task, originalTemplates) {
 
   function listOptions(id = "") {
     picker.replaceChildren(new Option("Create a new option", ""));
-    for (const option of new Map([...defaults, ...published]).values()) picker.add(new Option(option.title, option.id));
+    for (const key of menuOrder) {
+      const option = published.get(key) ?? defaults.get(key);
+      picker.add(new Option(option.title + (removed.has(key) ? " (removed)" : ""), key));
+    }
     picker.value = id;
+    updateMenuControls();
   }
+
+  function updateMenuControls() {
+    const visible = menuOrder.filter(id => !removed.has(id));
+    const index = visible.indexOf(picker.value);
+    moveUp.disabled = saving || index < 1;
+    moveDown.disabled = saving || index < 0 || index >= visible.length - 1;
+    toggle.disabled = saving || !picker.value || (visible.length <= 1 && index >= 0);
+    toggle.textContent = removed.has(picker.value) ? "Restore to menu" : "Remove from menu";
+    publishMenu.disabled = saving || !menuDirty;
+    discardMenu.disabled = saving || !menuDirty;
+  }
+
+  function changeMenu() {
+    menuDirty = true;
+    listOptions(picker.value);
+    status.textContent = "Menu changes are ready to publish.";
+  }
+
+  function move(direction) {
+    const id = picker.value;
+    const visible = menuOrder.filter(key => !removed.has(key));
+    const other = visible[visible.indexOf(id) + direction];
+    if (!other) return;
+    const from = menuOrder.indexOf(id);
+    const to = menuOrder.indexOf(other);
+    [menuOrder[from], menuOrder[to]] = [menuOrder[to], menuOrder[from]];
+    changeMenu();
+  }
+
+  moveUp.onclick = () => move(-1);
+  moveDown.onclick = () => move(1);
+  toggle.onclick = () => {
+    if (removed.has(picker.value)) removed.delete(picker.value);
+    else removed.add(picker.value);
+    changeMenu();
+  };
+  discardMenu.onclick = () => {
+    const selected = picker.value;
+    enterCatalog(savedMenu);
+    listOptions(selected);
+    status.textContent = "Menu changes discarded.";
+  };
 
   get("manage-prompts").onclick = async () => {
     await initial;
     if (!loaded) await read();
     if (!dirty) {
-      listOptions(task.value);
+      listOptions(menuDirty ? picker.value : task.value);
       populate(picker.value);
     }
     status.textContent = loaded ? "" : "Publishing storage is unavailable.";
@@ -180,6 +234,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
       return;
     }
     populate(next);
+    updateMenuControls();
   };
   get("prompt-admin-add-field").onclick = () => {
     if (rows.children.length >= 10) { status.textContent = "Each option can have up to 10 questions."; return; }
@@ -190,23 +245,16 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   dialog.addEventListener("cancel", event => { if (publish.disabled) event.preventDefault(); });
   dialog.addEventListener("close", () => { token.value = ""; });
   formOptions.addEventListener("input", event => { if (event.target !== token) dirty = true; });
-  formOptions.onsubmit = async event => {
-    event.preventDefault();
-    if (!loaded) { status.textContent = "Publishing storage is unavailable."; return; }
-    if (!token.value) { status.textContent = "Enter your administrator key."; token.focus(); return; }
+  async function send(catalog) {
+    if (!loaded) { status.textContent = "Publishing storage is unavailable."; return false; }
+    if (!token.value) { status.textContent = "Enter your administrator key."; token.focus(); return false; }
 
-    const draft = new Map(published);
-    draft.set(editing.id, {
-      id: editing.id,
-      title: get("prompt-admin-title").value,
-      instructions: get("prompt-admin-instructions").value,
-      fields: [...rows.children].map(row => row.read()),
-    });
-    const catalog = normalizePromptCatalog([...draft.values()]);
-    if (!catalog) { status.textContent = "Check the option name, instructions, and questions. Dropdowns need 1–15 choices."; return; }
     const key = token.value;
     token.value = "";
+    saving = true;
     publish.disabled = true;
+    picker.disabled = true;
+    updateMenuControls();
     status.textContent = "Publishing…";
     try {
       const response = await fetch("/api/prompt-catalog", {
@@ -215,19 +263,51 @@ export function setupPromptCatalog(form, task, originalTemplates) {
         body: JSON.stringify({ design: catalog, revision }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not publish the option.");
+      if (!response.ok) throw new Error(result.error || "Could not publish the changes.");
       revision = result.revision;
       enterCatalog(catalog);
-      task.value = editing.id;
-      task.dispatchEvent(new Event("change"));
-      listOptions(editing.id);
-      populate(editing.id);
-      status.textContent = "Option published.";
+      return true;
     } catch (error) {
       status.textContent = error.message;
+      return false;
     } finally {
+      saving = false;
       publish.disabled = false;
+      picker.disabled = false;
+      updateMenuControls();
     }
+  }
+
+  publishMenu.onclick = async () => {
+    const selected = picker.value;
+    const catalog = normalizePromptCatalog({ options: [...published.values()], order: menuOrder, removed: [...removed] });
+    if (!catalog) { status.textContent = "Could not read the menu changes."; return; }
+    if (!await send(catalog)) return;
+    listOptions(selected);
+    status.textContent = "Menu changes published.";
+  };
+
+  formOptions.onsubmit = async event => {
+    event.preventDefault();
+    if (menuDirty) { status.textContent = "Publish or discard menu changes before publishing this option."; return; }
+    const id = editing.id;
+    const draft = new Map(published);
+    draft.set(id, {
+      id,
+      title: get("prompt-admin-title").value,
+      instructions: get("prompt-admin-instructions").value,
+      fields: [...rows.children].map(row => row.read()),
+    });
+    const catalog = normalizePromptCatalog({ options: [...draft.values()], order: menuOrder, removed: [...removed] });
+    if (!catalog) { status.textContent = "Check the option name, instructions, and questions. Dropdowns need 1–15 choices."; return; }
+    if (!await send(catalog)) return;
+    if (!removed.has(id)) {
+      task.value = id;
+      task.dispatchEvent(new Event("change"));
+    }
+    listOptions(id);
+    populate(id);
+    status.textContent = "Option published.";
   };
 
   return {

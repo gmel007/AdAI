@@ -236,6 +236,9 @@
   <button id="close-prompt-admin" class="close" type="button">Close</button>
   <h2 id="prompt-admin-heading">Manage Prompt Builder options</h2>
   <label for="prompt-admin-picker">Option to edit</label><select id="prompt-admin-picker"></select>
+  <div class="actions" aria-label="Menu order">
+    <button id="prompt-admin-move-up" type="button" disabled>Move up</button><button id="prompt-admin-move-down" type="button" disabled>Move down</button><button id="prompt-admin-toggle" type="button" disabled>Remove from menu</button>
+  </div>
   <form id="prompt-admin-form">
     <label for="prompt-admin-title">Option name</label><input id="prompt-admin-title" maxlength="80" required>
     <label for="prompt-admin-instructions">What should the AI do?</label>
@@ -245,7 +248,8 @@
     <button id="prompt-admin-add-field" type="button">Add a question</button>
     <label for="prompt-admin-token">Administrator key</label><input id="prompt-admin-token" type="password" autocomplete="off">
     <button id="prompt-admin-publish" class="primary" type="submit">Publish option</button>
+    <button id="prompt-admin-publish-menu" type="button" disabled>Publish menu changes</button><button id="prompt-admin-discard-menu" type="button" disabled>Discard menu changes</button>
     <p id="prompt-admin-status" role="status"></p>
   </form>
 </dialog>
-<script type="module" src="/prompt-builder.js?v=manage1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script></body></html>
+<script type="module" src="/prompt-builder.js?v=order1"></script><script type="module" src="/learning.js"></script><script type="module" src="/site-editor.js?v=learning1"></script><script src="resources.js"></script><script src="app.js"></script></body></html>
