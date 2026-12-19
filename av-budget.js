@@ -129,9 +129,14 @@
     ];
   }
 
+  function budgetLimit(kit) {
+    return adjustments.get(kit.dataset.avKit)?.limit ?? Number(kit.dataset.avKit) * 100;
+  }
+
   function wireAdjustments(kit) {
     const key = kit.dataset.avKit;
     const fields = kit.querySelector("[data-av-adjustments]");
+    const limit = fields.querySelector("[data-av-limit]");
     const discount = fields.querySelector("[data-av-discount]");
     const tax = fields.querySelector("[data-av-tax]");
     const shipping = fields.querySelector("[data-av-shipping]");
@@ -141,6 +146,7 @@
       if (saved) {
         const valid = (n, max) => Number.isInteger(n) && n >= 0 && n <= max ? n : 0;
         adjustments.set(key, {
+          limit: Number.isInteger(saved.limit) && saved.limit >= 0 && saved.limit <= 100000000 ? saved.limit : null,
           discount: valid(saved.discount, 100000000), shipping: valid(saved.shipping, 100000000),
           taxRate: valid(saved.taxRate, 10000), exempt: saved.exempt === true,
         });
@@ -149,6 +155,7 @@
 
     const restore = () => {
       const values = adjustments.get(key) ?? zeroAdjustments;
+      limit.value = (budgetLimit(kit) / 100).toFixed(2);
       discount.value = (values.discount / 100).toFixed(2);
       tax.value = (values.taxRate / 100).toFixed(2);
       shipping.value = (values.shipping / 100).toFixed(2);
@@ -162,6 +169,7 @@
         return value !== null && value <= max ? value : fallback;
       };
       adjustments.set(key, {
+        limit: limit.value === "" ? null : read(limit, 100000000, previous.limit ?? null),
         discount: read(discount, 100000000, previous.discount),
         taxRate: read(tax, 10000, previous.taxRate),
         shipping: read(shipping, 100000000, previous.shipping),
@@ -171,7 +179,7 @@
       try { localStorage.setItem(adjustmentKey, JSON.stringify(Object.fromEntries(adjustments))); } catch {}
       render();
     };
-    for (const input of [discount, tax, shipping]) {
+    for (const input of [limit, discount, tax, shipping]) {
       input.addEventListener("input", save);
       input.addEventListener("blur", restore);
     }
@@ -192,10 +200,11 @@
       }
       const summary = budgetSummary(spend, adjustments.get(kit.dataset.avKit));
       kit.querySelector("[data-av-total]").textContent = money(summary.total);
-      const cap = Number(kit.dataset.avKit) * 100;
+      const cap = budgetLimit(kit);
       const position = budgetPosition(summary.total, cap);
       const headroom = kit.querySelector("[data-av-headroom]");
       headroom.textContent = position.amount ? money(position.amount) + " " + position.label.toLowerCase() : position.label;
+      headroom.textContent += " · Budget limit " + money(cap);
       headroom.toggleAttribute("data-over-budget", position.label === "Over budget");
       kit.querySelector("[data-av-breakdown]").textContent = summaryLines(summary, cap).slice(0, 4)
         .map(([label, amount]) => label + " " + money(amount)).join(" · ");
@@ -225,7 +234,7 @@
       rows.push([name, String(quantity), (cents / 100).toFixed(2), (subtotal / 100).toFixed(2), url]);
     }
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)), Number(kit.dataset.avKit) * 100)) {
+    for (const [label, amount] of summaryLines(budgetSummary(total, adjustments.get(kit.dataset.avKit)), budgetLimit(kit))) {
       rows.push([label, "", "", (amount / 100).toFixed(2), ""]);
     }
     rows.push(["Setup: " + kit.querySelector("h5").textContent.trim(), "", "", "", ""]);
@@ -237,7 +246,7 @@
     const heading = kit.querySelector("h5").textContent.trim();
     const budget = heading.match(/\$([\d,]+)/)?.[1].replaceAll(",", "");
     const file = pdf
-      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit), Number(kit.dataset.avKit) * 100)], { type: "application/pdf" })
+      ? new Blob([buildShoppingPDF(heading, shoppingItems(kit), adjustments.get(kit.dataset.avKit), budgetLimit(kit))], { type: "application/pdf" })
       : new Blob(["\uFEFF", shoppingList(kit)], { type: "text/csv;charset=utf-8" });
     const objectURL = URL.createObjectURL(file);
     const link = document.createElement("a");
