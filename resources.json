@@ -62,5 +62,53 @@
     "type": "Guide",
     "description": "Check sources before teaching or preaching.",
     "body": "# Verification checklist\n- Read Scripture in context.\n- Verify original-language claims with reliable tools.\n- Check quotations in their original sources.\n- Consult the official Adventist Fundamental Beliefs where relevant.\n- Distinguish denominational teaching from personal interpretation."
+  },
+  {
+    "id": "adai-study-passage",
+    "title": "Study a Bible passage in context",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "Build a study worksheet before drawing conclusions.",
+    "body": "Help me study [book and passage] using [translation or pasted text]. My main question is [question], and I have [minutes] to study. If I have not supplied the passage or text you need, ask for it before making claims. Return a worksheet with (1) three observations tied to verse numbers, (2) two questions about the surrounding context, (3) one possible interpretation and a plausible alternative if the text supports one, and (4) one application question. Separate what the text says from your conclusions. Leave me a blank line after each question to write my own answer. Flag any background or original-language claim that needs checking."
+  },
+  {
+    "id": "adai-study-adventist",
+    "title": "Compare Bible texts on an Adventist topic",
+    "role": "Everyone",
+    "type": "Prompt",
+    "description": "Compare passages before drawing a doctrinal conclusion.",
+    "body": "Prepare a comparison worksheet on [topic, such as Sabbath or the state of the dead] for [audience]. Use [passage 1], [passage 2], and [passage 3] in [translation or pasted text]. For each passage, list its immediate context, what it explicitly says, and what it leaves open. Then give one discussion question about how the passages fit together. If I supply [official Adventist belief statement or excerpt], compare its wording with the passages and identify where it draws an inference. If I do not provide the statement, leave that part blank. Do not invent quotations or use isolated verses as proof."
+  },
+  {
+    "id": "adai-illustrations-generate",
+    "title": "Develop sermon illustrations from the main point",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Generate three illustrations that fit the message and audience.",
+    "body": "Suggest three sermon illustrations for [passage] and this main point [one sentence]. My audience is [audience], and each illustration should take no more than [seconds]. Give me an everyday analogy, a clearly labeled fictional scenario, and an opening question drawn from ordinary life. For each, explain in one sentence how it connects to the main point and give me a natural transition back to the passage. Avoid stereotypes, emotional manipulation, and details from identifiable church members. Do not present invented stories as true or claim that an analogy proves the passage."
+  },
+  {
+    "id": "adai-illustrations-review",
+    "title": "Check and shorten a sermon illustration",
+    "role": "Pastors",
+    "type": "Prompt",
+    "description": "Keep the illustration faithful to the text and safe to tell.",
+    "body": "Review this illustration [paste your draft] for a sermon on [passage]. The point it should clarify is [main point]. My audience is [audience] and I have [seconds] for delivery. Identify any detail that sounds factual but needs a source, any detail that could identify someone, and any point where the analogy distorts the passage. Then give me a shorter spoken version and a one-sentence transition back to the text. Keep the original tone. If a factual claim cannot be verified from the material I supply, mark it [verify] or remove it from the rewrite."
+  },
+  {
+    "id": "adai-events-sabbath",
+    "title": "Plan a Sabbath fellowship event",
+    "role": "Church leaders",
+    "type": "Prompt",
+    "description": "Turn a fellowship lunch or visitor Sabbath into a workable plan.",
+    "body": "Plan [fellowship lunch, visitor Sabbath, or other event] for [date and time], with [expected attendance], [number of volunteers], and [budget]. Keep these local Sabbath and worship practices [practices to honor]. The venue and kitchen can support [capacity and equipment]. Give me a one-page plan with a week-before checklist, day-of timeline, volunteer roles and backups, supplies, and cost categories. Include a welcome plan for visitors, a way to share dietary and accessibility information, and a printed or phone RSVP option. Mark unknown costs and approvals [confirm] and end with the three decisions the event leader needs first."
+  },
+  {
+    "id": "adai-events-outreach",
+    "title": "Plan a community outreach event and follow-up",
+    "role": "Church leaders",
+    "type": "Prompt",
+    "description": "Plan a service project with clear roles and opt-in follow-up.",
+    "body": "Plan [community service project, health program, or outreach event] with [community partner], for [intended participants] at [date and location]. We have [team size], [budget], and [available resources]. Return a table with deadlines, tasks, role owners, and a backup if turnout or volunteer coverage changes. Include a one-paragraph volunteer briefing and a plan for welcoming people who did not register. Suggest one optional, consent-based follow-up and two ways to assess whether we met the community need. Do not invent partner commitments or collect personal information beyond what the event requires. Mark missing details [confirm]."
   }
 ]
