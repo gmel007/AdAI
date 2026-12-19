@@ -9,6 +9,7 @@ const routes = {
   "church-tech": ["/church-technology", "Church Technology"],
   ethics: ["/responsible-ai", "Responsible AI"],
   about: ["/about", "About"],
+  privacy: ["/privacy", "Privacy"],
   guardrails: ["/adventist-ai-guardrails", "Adventist-specific AI guardrails"],
 };
 const mainStart = source.indexOf("<main>") + "<main>".length;
@@ -64,6 +65,11 @@ function metadata(path, title) {
     '<meta name="twitter:description" content="Practical AI guides, prompts, and tools for Adventist ministry.">' +
     '<meta name="twitter:image" content="' + image + '">';
 }
+function accessibility(html) {
+  return html.replace(/<body([^>]*)>/, '<body$1><a class="skip-content" href="#main-content">Skip to content</a>')
+    .replace("<main>", '<main id="main-content" tabindex="-1">')
+    .replace(/(<a\b[^>]*>[^<]*?)([→↗])(<\/a>)/g, '$1<span aria-hidden="true">$2</span>$3');
+}
 function renderPage(page, title, body) {
   let html = source.slice(0, mainStart) + body + source.slice(mainEnd);
   if (title) html = html.replace(/<title>[^<]*<\/title>/, "<title>" + title + " | AdAI</title>");
@@ -73,7 +79,7 @@ function renderPage(page, title, body) {
     (full, id) => pageDialogs[page]?.includes(id) ? full : "");
   html = html.replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (full, src) => {
     const script = src.replace(/^\//, "").split("?")[0];
-    return ["site-editor.js", "ad-blocks.js"].includes(script) || pageScripts[page]?.includes(script) ? full : "";
+    return ["site-editor.js", "ad-blocks.js", "adai-clipboard.js"].includes(script) || pageScripts[page]?.includes(script) ? full : "";
   });
   html = stripControls(html);
   html = html.replace('aria-label="Site tools">', 'aria-label="Site tools"><a class="btn" href="/admin">Admin sign-in</a>');
@@ -83,7 +89,7 @@ function renderPage(page, title, body) {
       nav.replace(new RegExp('href="' + current + '"|href="#' + page + '"'), 'href="' + current + '" aria-current="page"'));
   }
   if (page === "library") html = html.replace('id="library">', 'id="library"><span id="count" hidden></span>');
-  return html;
+  return accessibility(html);
 }
 
 const legacy = Object.fromEntries([...destinations].filter(([, [page]]) => !["start", "ethics"].includes(page)).map(([id, [, url]]) => [id, url]));
@@ -98,12 +104,12 @@ for (const [id, body] of pages) {
   writeFileSync("dist" + path + ".html", renderPage(id, title, heading));
 }
 
-const admin = normalizeLinks(source.replace(/<button id="(?:edit-site|manage|manage-prompts|add-learning-post)"[^>]*>[^<]*<\/button>/g, ""), "")
+const admin = accessibility(normalizeLinks(source.replace(/<button id="(?:edit-site|manage|manage-prompts|add-learning-post)"[^>]*>[^<]*<\/button>/g, ""), "")
   .replace("</head>", '<meta name="robots" content="noindex"><link rel="stylesheet" href="/admin-workspace.css"></head>')
   .replace(/<title>[^<]*<\/title>/, "<title>AdAI administration</title>")
   .replace("<body>", '<body class="adai-admin-workspace">')
   .replace("<main>", '<main><section class="admin-command"><div class="wrap"><h1>AdAI administration</h1><div class="admin-tools"><button id="edit-site" type="button">Edit site</button><button id="add-learning-post" type="button">Write a post</button><button id="manage" type="button">Manage resources</button><button id="manage-prompts" type="button">Manage prompts</button><a class="btn" href="/admin?view=vault">Manage sermon vault</a><a class="btn" href="/">View public site</a></div></div></section>')
-  .replace('src="resources.js"', 'src="/resources.js"').replace('src="app.js"', 'src="/app.js"');
+  .replace('src="resources.js"', 'src="/resources.js"').replace('src="app.js"', 'src="/app.js"'));
 
 const excluded = new Set(["admin", "site-editor", "prompt-admin", "learning-editor"]);
 const previewSource = source.slice(0, mainStart) + homeSections +
@@ -112,7 +118,10 @@ const preview = stripControls(previewSource).replace("</head>", '<meta name="rob
   .replace(/<dialog\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/dialog>/g,
     (dialog, id) => excluded.has(id) ? "" : dialog)
   .replace(/<a class="brand" href="#">/, '<a class="brand" href="/">');
-writeFileSync("dist/site-preview.html", preview);
+writeFileSync("dist/site-preview.html", accessibility(preview));
+
+const missingPage = renderPage("", "Page not found", '<section><div class="wrap"><h1>Page not found</h1><p>This page may have moved. Try one of these places on AdAI.</p><p><a class="btn primary" href="/">Go to the AdAI homepage</a> <a class="btn" href="/resources">Browse the resource library</a> <a class="btn" href="/prompt-builder">Open the Prompt Builder</a></p></div></section>');
+writeFileSync("dist/404.html", missingPage.replace("</head>", '<meta name="robots" content="noindex"></head>'));
 
 const vault = readFileSync("sermon-vault.html", "utf8");
 const publicVault = vault.replace("Vault code or administrator key", "Vault code")

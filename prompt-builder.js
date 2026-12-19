@@ -1,4 +1,4 @@
-import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=access1";
+import { setupPromptCatalog } from "./prompt-catalog-ui.js?v=layout2";
 
 export const templates = {
   announcement: ({ event, details, audience, format }) => `Write a church announcement for ${audience}.
@@ -79,7 +79,7 @@ if (form) {
   });
   copy.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(output.value);
+      if (!await window.copyAdAIText(output.value)) throw new Error("Clipboard unavailable");
       status.textContent = "Copied ✓";
     } catch {
       output.focus();

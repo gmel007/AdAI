@@ -92,7 +92,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
   }
 
   function assemblePrompt(option, values) {
-    const customized = buildCustomPrompt(option, values);
+    const customized = buildCustomPrompt(option, values) + "\n\n" + "For theology and Bible teaching, ground claims in Scripture in context and distinguish the Seventh-day Adventist Church’s published Fundamental Beliefs from interpretation. Verify any Ellen G. White quotation in its original source. Flag uncertainty instead of inventing a citation.";
     return option.id === "sermon" && option.instructions !== instructions.sermon
       ? customized + "\n\nPreaching framework: " + instructions.sermon
       : customized;
@@ -113,7 +113,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
 
   if (previewCopy) previewCopy.onclick = async () => {
     try {
-      await navigator.clipboard.writeText(previewOutput.value);
+      if (!await window.copyAdAIText(previewOutput.value)) throw new Error("Clipboard unavailable");
       copyStatus.textContent = "Copied ✓";
     } catch {
       previewOutput.focus();
@@ -430,7 +430,7 @@ export function setupPromptCatalog(form, task, originalTemplates) {
     },
     build(values) {
       const option = published.get(task.value);
-      if (!option) return originalTemplates[task.value](values);
+      if (!option) return originalTemplates[task.value](values) + "\n\n" + "For theology and Bible teaching, ground claims in Scripture in context and distinguish the Seventh-day Adventist Church’s published Fundamental Beliefs from interpretation. Verify any Ellen G. White quotation in its original source. Flag uncertainty instead of inventing a citation.";
       return assemblePrompt(option, values);
     },
   };

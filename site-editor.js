@@ -1,4 +1,5 @@
-import { sections, colors, images, normalizeDesign, homeBlocks } from "./site-schema.js?v=blocks1";
+import { sections, colors, images, normalizeDesign } from "./site-schema.js?v=layout2";
+import { applyHomeLayout, composeHomeBlocks } from "./home-layout.js?v=layout2";
 
 const fields = Object.fromEntries([...document.querySelectorAll("[data-site-text]")]
   .map(element => [element.dataset.siteText, element]));
@@ -10,18 +11,17 @@ const isPreview = new URLSearchParams(location.search).get("design-preview") ===
 
 function apply(design) {
   const canvas = document.getElementById("home-blocks");
-  if (canvas) {
-    const blocks = new Map([...canvas.children].map(block => [block.id || "hero", block]));
-    for (const id of design.layout ?? Object.keys(homeBlocks)) {
-      const block = blocks.get(id);
-      if (block) canvas.append(block);
-    }
-  }
+  if (canvas) applyHomeLayout(canvas, design);
   for (const [key, element] of Object.entries(fields)) {
     const value = design.text[key] ?? defaults[key];
     if (element.hasAttribute("data-multiline")) {
       element.replaceChildren(...value.split("\n").flatMap((line, index) =>
         index ? [document.createElement("br"), document.createTextNode(line)] : [document.createTextNode(line)]));
+    } else if (element.tagName === "A" && /[→↗]$/.test(value.trim())) {
+      const icon = document.createElement("span");
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = value.trim().slice(-1);
+      element.replaceChildren(document.createTextNode(value.trim().slice(0, -1)), icon);
     } else {
       element.textContent = value;
     }
@@ -134,34 +134,8 @@ function initialize() {
 
   function renderHomeOrder() {
     const layout = group("Home page blocks");
-    const order = draft.layout ?? Object.keys(homeBlocks);
-    const list = document.createElement("ol");
-    function paint() {
-      list.replaceChildren();
-      order.forEach((id, index) => {
-        const row = document.createElement("li");
-        row.append(document.createTextNode(homeBlocks[id] + " "));
-        for (const [label, offset] of [["Move up", -1], ["Move down", 1]]) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.textContent = label;
-          button.setAttribute("aria-label", label + " " + homeBlocks[id]);
-          button.disabled = !order[index + offset];
-          button.onclick = () => {
-            [order[index], order[index + offset]] = [order[index + offset], order[index]];
-            draft.layout = [...order];
-            remember();
-            paint();
-            list.children[index + offset].querySelector("button:not(:disabled)")?.focus();
-          };
-          row.append(button);
-        }
-        list.append(row);
-      });
-    }
-    layout.append(list);
     layout.open = true;
-    paint();
+    composeHomeBlocks(layout, draft, remember);
   }
 
   function renderControls() {

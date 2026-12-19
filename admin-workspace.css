@@ -12,3 +12,23 @@
 .adai-block-toolbar button { font-size: 0.9rem; padding: 6px 10px; }
 .adai-admin-workspace [hidden] { display: none !important; }
 .adai-admin-workspace button:disabled { opacity: .55; cursor: default; }
+
+.adai-admin-workspace .admin-command { padding: 14px 24px; background: #fff; color: #1d2327; }
+.adai-admin-workspace .admin-command h1 { font-size: 27px; letter-spacing: -0.4px; }
+.adai-admin-workspace .admin-tools button, .adai-admin-workspace .admin-tools .btn { border-radius: 4px; }
+.adai-admin-workspace #site-editor { width: min(1280px, 98vw); }
+.adai-admin-workspace .site-editor-controls { background: #fff; }
+.home-block-inserter { display: flex; gap: 6px; margin: 12px 0; }
+.home-block-inserter select { min-width: 0; }
+.home-block-inserter button { background: #163c52; color: #fff; border-color: #163c52; white-space: nowrap; }
+.home-block-list { margin: 0; padding: 0; list-style: none; }
+.home-block-row { display: grid; grid-template-columns: 20px minmax(0,1fr) auto auto; gap: 4px; align-items: center; border: 1px solid #d8e0e4; margin-block: 4px; padding: 4px; }
+.home-block-row.is-selected { border-color: #137585; background: #eff8fa; }
+.home-block-row.is-drop-target { outline: 2px solid #137585; }
+.home-block-row button { padding: 6px 8px; border-radius: 3px; background: transparent; border-color: transparent; }
+.home-block-row button[data-select-home-block] { text-align: left; overflow-wrap: anywhere; }
+.home-block-handle { cursor: grab; text-align: center; }
+.home-block-inspector { margin: 12px 0; }
+.home-block-inspector h3 { font-size: 16px; margin: 0; }
+.home-block-inspector label { display: block; margin-block: 6px; }
+.home-block-inspector input { width: 100%; }
