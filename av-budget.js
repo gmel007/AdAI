@@ -665,6 +665,11 @@
   const recommendation = document.getElementById("av-compare-recommendation");
   const preferredPlan = document.getElementById("av-compare-preferred");
   const recommendationNote = document.getElementById("av-compare-note");
+  const boardFields = {
+    church: document.getElementById("av-compare-church"),
+    date: document.getElementById("av-compare-date"),
+    preparer: document.getElementById("av-compare-preparer"),
+  };
   const recommendationKey = "adai-av-board-recommendations-v1";
   const recommendations = new Map();
   try {
@@ -672,11 +677,30 @@
     if (saved && typeof saved === "object") {
       for (const [key, value] of Object.entries(saved)) {
         if (typeof value?.id === "string" && typeof value.note === "string") {
-          recommendations.set(key, { id: value.id, note: value.note.slice(0, 240) });
+          recommendations.set(key, { id: value.id, note: value.note.slice(0, 240), ...boardDetails(value) });
         }
       }
     }
   } catch {}
+
+  function boardDetails(value) {
+    const clean = (text, max) => typeof text === "string" ? text.trim().slice(0, max) : "";
+    const date = clean(value.date, 10);
+    return {
+      church: clean(value.church, 80),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "",
+      preparer: clean(value.preparer, 80),
+    };
+  }
+
+  function boardHeader(value) {
+    const { church, date, preparer } = boardDetails(value);
+    return [
+      church && "Church: " + church,
+      date && "Board meeting: " + date,
+      preparer && "Prepared by: " + preparer,
+    ].filter(Boolean);
+  }
 
   function comparisonPairKey(a, b) {
     return JSON.stringify([a.id, b.id].sort());
@@ -754,7 +778,8 @@
       return lines;
     };
     const board = boardRecommendation(data);
-    const perPage = board.headline || board.note ? 5 : 6;
+    const header = boardHeader(data);
+    const perPage = header.length ? 4 : board.headline || board.note ? 5 : 6;
     const count = Math.max(1, Math.ceil(data.gear.length / perPage));
     const pages = [];
     for (let page = 0; page < count; page++) {
@@ -763,11 +788,26 @@
         "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 0.10 0.18 0.23 rg 1 0 0 1 " + x + " " + y + " Tm (" + literal(content) + ") Tj ET");
       text("AdAI | Church Technology", 36, 752, 10, true);
       text("AV plan comparison", 36, 721, 23, true);
-      wrap("A: " + data.a.name, 75).forEach((line, i) => text(line, 36, 700 - i * 12, 10));
-      wrap("B: " + data.b.name, 75).forEach((line, i) => text(line, 36, 670 - i * 12, 10));
-      let tableY = 636;
+      let headerY = 700;
+      if (page === 0) {
+        for (const detail of header) {
+          for (const line of wrap(detail, 80)) {
+            text(line, 36, headerY, 10, true);
+            headerY -= 13;
+          }
+        }
+        if (header.length) headerY -= 9;
+      }
+      for (const label of ["A: " + data.a.name, "B: " + data.b.name]) {
+        for (const line of wrap(label, 75)) {
+          text(line, 36, headerY, 10);
+          headerY -= 12;
+        }
+        headerY -= 8;
+      }
+      let tableY = headerY - 10;
       if (page === 0 && (board.headline || board.note)) {
-        let cursor = 638;
+        let cursor = tableY;
         if (board.headline) {
           for (const line of wrap(board.headline, 76)) {
             text(line, 36, cursor, 10, true);
@@ -825,6 +865,7 @@
     const valid = !!a && !!b && a.id !== b.id;
     compareResults.hidden = compareDownload.disabled = recommendation.hidden = !valid;
     preferredPlan.onchange = recommendationNote.oninput = null;
+    for (const input of Object.values(boardFields)) input.oninput = null;
     compareStatus.textContent = valid ? "" : "Choose two different saved plans.";
     compareRows.replaceChildren();
     compareDownload.onclick = null;
@@ -838,11 +879,14 @@
       new Option("A · " + a.name, a.id), new Option("B · " + b.name, b.id));
     preferredPlan.value = saved && (saved.id === a.id || saved.id === b.id) ? saved.id : "";
     recommendationNote.value = saved?.note ?? "";
+    for (const [field, input] of Object.entries(boardFields)) input.value = saved?.[field] ?? "";
+    const details = () => boardDetails(Object.fromEntries(Object.entries(boardFields).map(([field, input]) => [field, input.value])));
     const save = () => {
-      recommendations.set(key, { id: preferredPlan.value, note: recommendationNote.value.slice(0, 240) });
+      recommendations.set(key, { id: preferredPlan.value, note: recommendationNote.value.slice(0, 240), ...details() });
       try { localStorage.setItem(recommendationKey, JSON.stringify(Object.fromEntries(recommendations))); } catch {}
     };
     preferredPlan.onchange = recommendationNote.oninput = save;
+    for (const input of Object.values(boardFields)) input.oninput = save;
     const addRow = (name, left, right, change) => {
       const row = document.createElement("tr");
       const heading = document.createElement("th");
@@ -859,7 +903,7 @@
     for (const row of data.gear) addRow(row.name, itemDetails(row.left), itemDetails(row.right), row.change);
     for (const row of data.totals) addRow(row.name, row.a, row.b, row.change);
     compareDownload.onclick = () => {
-      const url = URL.createObjectURL(new Blob([comparisonPDF({ ...data, preferredId: preferredPlan.value, note: recommendationNote.value })], { type: "application/pdf" }));
+      const url = URL.createObjectURL(new Blob([comparisonPDF({ ...data, preferredId: preferredPlan.value, note: recommendationNote.value, ...details() })], { type: "application/pdf" }));
       const link = document.createElement("a");
       link.href = url;
       link.download = "adai-av-plan-comparison.pdf";
