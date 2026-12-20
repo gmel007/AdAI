@@ -333,6 +333,14 @@
     const pageSize = 6;
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
     const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const pages = [];
+    for (let index = 0; index < pageCount; index++) {
+      pages.push(shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), budgetSummary(total, settings), cap, index + 1, pageCount));
+    }
+    return assemblePDF(pages);
+  }
+
+  function assemblePDF(pages) {
     const objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
       "",
@@ -340,8 +348,7 @@
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
     ];
     const kids = [];
-    for (let index = 0; index < pageCount; index++) {
-      const { stream, links } = shoppingPDFPage(heading, items.slice(index * pageSize, (index + 1) * pageSize), budgetSummary(total, settings), cap, index + 1, pageCount);
+    for (const { stream, links } of pages) {
       const pageRef = objects.length + 1;
       const contentRef = pageRef + 1;
       const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R").join(" ");
@@ -350,7 +357,7 @@
         contentRef + " 0 R /Annots [" + refs + "] >>",
         "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream", ...links);
     }
-    objects[1] = "<< /Type /Pages /Count " + pageCount + " /Kids [" + kids.join(" ") + "] >>";
+    objects[1] = "<< /Type /Pages /Count " + pages.length + " /Kids [" + kids.join(" ") + "] >>";
     let pdf = "%PDF-1.4\n";
     const offsets = objects.map((object, index) => {
       const offset = pdf.length;
@@ -647,8 +654,180 @@
       button.getAttribute("aria-label") === "Edit saved plan " + revised.name)?.focus();
   };
 
+
+  const comparePanel = document.getElementById("av-plan-compare");
+  const compareA = document.getElementById("av-compare-a");
+  const compareB = document.getElementById("av-compare-b");
+  const compareResults = document.getElementById("av-compare-results");
+  const compareRows = document.getElementById("av-compare-rows");
+  const compareStatus = document.getElementById("av-compare-status");
+  const compareDownload = document.getElementById("av-compare-download");
+
+  function compareGear(first, second) {
+    const identity = item => item.name.trim().replace(/\s+/g, " ").toLowerCase();
+    const available = new Map(second.map((item, index) => [index, item]));
+    const paired = first.map(a => ({ a, b: null }));
+    for (const matchURL of [true, false]) {
+      for (const pair of paired) {
+        if (pair.b) continue;
+        for (const [index, b] of available) {
+          if (identity(pair.a) !== identity(b) || (matchURL && pair.a.url !== b.url)) continue;
+          pair.b = b;
+          available.delete(index);
+          break;
+        }
+      }
+    }
+    return paired.concat([...available.values()].map(b => ({ a: null, b })));
+  }
+
+  const difference = cents => cents === 0 ? "No change" : (cents > 0 ? "+" : "-") + money(Math.abs(cents));
+
+  function comparisonData(a, b) {
+    const gear = compareGear(a.items, b.items).map(({ a: left, b: right }) => {
+      const changes = [];
+      if (!left) changes.push("Added");
+      else if (!right) changes.push("Removed");
+      else {
+        if (left.quantity !== right.quantity) changes.push("Qty " + (right.quantity - left.quantity > 0 ? "+" : "") + (right.quantity - left.quantity));
+        if (left.cents !== right.cents) changes.push("Unit " + difference(right.cents - left.cents));
+        if (left.url !== right.url) changes.push("Link changed");
+      }
+      const delta = (right?.subtotal ?? 0) - (left?.subtotal ?? 0);
+      return { name: left?.name ?? right.name, left, right, change: changes.length ? [...changes, "Line " + difference(delta)].join("; ") : "No change" };
+    });
+    const sa = planSummary(a), sb = planSummary(b);
+    const labels = [["Gear subtotal","subtotal"],["Nonprofit discount","discount"],["Sales tax","tax"],["Shipping","shipping"],["Final estimated total","total"]];
+    const totals = labels.map(([name, key]) => ({
+      name,
+      a: money(sa[key]) + (key === "tax" && sa.exempt ? " (exempt)" : ""),
+      b: money(sb[key]) + (key === "tax" && sb.exempt ? " (exempt)" : ""),
+      change: difference(sb[key] - sa[key]),
+    }));
+    return { a, b, gear, totals };
+  }
+
+  function itemDetails(item) {
+    return item ? item.quantity + " x " + money(item.cents) + " = " + money(item.subtotal) : "Not included";
+  }
+
+  function comparisonPDF(data) {
+    const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\  function renderPlans() {");
+    const wrap = (value, size) => {
+      const lines = [];
+      let current = "";
+      for (const word of value.split(/\s+/)) {
+        if (current && current.length + word.length + 1 > size) { lines.push(current); current = ""; }
+        if (word.length > size) {
+          if (current) { lines.push(current); current = ""; }
+          for (let i = 0; i < word.length; i += size) lines.push(word.slice(i, i + size));
+        } else current += (current ? " " : "") + word;
+      }
+      if (current) lines.push(current);
+      return lines;
+    };
+    const perPage = 6;
+    const count = Math.max(1, Math.ceil(data.gear.length / perPage));
+    const pages = [];
+    for (let page = 0; page < count; page++) {
+      const ops = [], links = [];
+      const text = (content, x, y, size = 9, bold = false) => ops.push(
+        "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 0.10 0.18 0.23 rg 1 0 0 1 " + x + " " + y + " Tm (" + literal(content) + ") Tj ET");
+      text("AdAI | Church Technology", 36, 752, 10, true);
+      text("AV plan comparison", 36, 721, 23, true);
+      wrap("A: " + data.a.name, 75).forEach((line, i) => text(line, 36, 700 - i * 12, 10));
+      wrap("B: " + data.b.name, 75).forEach((line, i) => text(line, 36, 670 - i * 12, 10));
+      const xs = [36, 207, 327, 447];
+      [["Gear or cost", "Plan A", "Plan B", "Change (A to B)"]].forEach(row =>
+        row.forEach((label, i) => text(label, xs[i], 636, 9, true)));
+      let y = 615;
+      for (const row of data.gear.slice(page * perPage, (page + 1) * perPage)) {
+        const name = wrap(row.name, 32), change = wrap(row.change, 24);
+        name.forEach((line, i) => text(line, xs[0], y - i * 11));
+        change.forEach((line, i) => text(line, xs[3], y - i * 11));
+        [row.left, row.right].forEach((item, index) => {
+          const x = xs[index + 1];
+          const details = wrap(itemDetails(item), 23);
+          details.forEach((line, i) => text(line, x, y - i * 11, 8));
+          if (item?.url && /^https:\/\//i.test(item.url)) {
+            const linkY = y - details.length * 11;
+            text("Product link", x, linkY, 8, true);
+            links.push("<< /Type /Annot /Subtype /Link /Rect [" + x + " " + (linkY - 2) + " " + (x + 56) + " " + (linkY + 9) +
+              "] /Border [0 0 0] /A << /S /URI /URI (" + literal(item.url) + ") >> >>");
+          }
+        });
+        y -= Math.max(49, name.length * 11 + 12, change.length * 11 + 12);
+        ops.push("0.82 0.87 0.89 RG 36 " + (y + 12) + " m 576 " + (y + 12) + " l S");
+      }
+      if (!data.gear.length) { text("Neither plan has gear to buy.", 36, y); y -= 26; }
+      if (page === count - 1) {
+        for (const row of data.totals) {
+          const bold = row.name === "Final estimated total";
+          [row.name, row.a, row.b, row.change].forEach((value, i) => text(value, xs[i], y, 9, bold));
+          y -= 17;
+        }
+      }
+      text("USD estimates. Positive changes mean Plan B is higher.", 36, 39, 8);
+      text("Page " + (page + 1) + " of " + count, 503, 39, 8);
+      pages.push({ stream: ops.join("\n") + "\n", links });
+    }
+    return assemblePDF(pages);
+  }
+
+  function renderComparison() {
+    const a = plans.find(plan => plan.id === compareA.value);
+    const b = plans.find(plan => plan.id === compareB.value);
+    const valid = !!a && !!b && a.id !== b.id;
+    compareResults.hidden = compareDownload.disabled = !valid;
+    compareStatus.textContent = valid ? "" : "Choose two different saved plans.";
+    compareRows.replaceChildren();
+    compareDownload.onclick = null;
+    if (!valid) return;
+    document.getElementById("av-compare-heading-a").textContent = "A · " + a.name;
+    document.getElementById("av-compare-heading-b").textContent = "B · " + b.name;
+    const data = comparisonData(a, b);
+    const addRow = (name, left, right, change) => {
+      const row = document.createElement("tr");
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      heading.textContent = name;
+      row.append(heading);
+      for (const value of [left, right, change]) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      compareRows.append(row);
+    };
+    for (const row of data.gear) addRow(row.name, itemDetails(row.left), itemDetails(row.right), row.change);
+    for (const row of data.totals) addRow(row.name, row.a, row.b, row.change);
+    compareDownload.onclick = () => {
+      const url = URL.createObjectURL(new Blob([comparisonPDF(data)], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "adai-av-plan-comparison.pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  }
+
+  function refreshComparison() {
+    comparePanel.hidden = plans.length < 2;
+    for (const [index, select] of [compareA, compareB].entries()) {
+      const current = select.value;
+      select.replaceChildren(...plans.map(plan => new Option(plan.name + " · " + money(planSummary(plan).total), plan.id)));
+      select.value = plans.find(plan => plan.id === current)?.id ?? plans[index]?.id ?? "";
+    }
+    renderComparison();
+  }
+
+  compareA.onchange = compareB.onchange = renderComparison;
+
   function renderPlans() {
     comparison.hidden = plans.length === 0;
+    refreshComparison();
     comparisonRows.replaceChildren();
     for (const plan of plans) {
       const row = document.createElement("tr");

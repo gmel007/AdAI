@@ -444,6 +444,22 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
     </table>
   </div>
   <p id="av-saved-plans-status" role="status"></p>
+  <div id="av-plan-compare" hidden>
+    <h4>Compare two plans side by side</h4>
+    <div class="av-cost-fields">
+      <label>Plan A <select id="av-compare-a"></select></label>
+      <label>Plan B <select id="av-compare-b"></select></label>
+    </div>
+    <p id="av-compare-status" role="status"></p>
+    <div class="tech-table-scroll" id="av-compare-results" hidden tabindex="0" role="region" aria-label="Side-by-side plan comparison">
+      <table class="tech-table">
+        <caption>Gear and final cost changes</caption>
+        <thead><tr><th scope="col">Gear or cost</th><th scope="col" id="av-compare-heading-a">Plan A</th><th scope="col" id="av-compare-heading-b">Plan B</th><th scope="col">Change from A to B</th></tr></thead>
+        <tbody id="av-compare-rows"></tbody>
+      </table>
+    </div>
+    <button type="button" id="av-compare-download" disabled>Download comparison (PDF)</button>
+  </div>
 </section>
 <dialog id="av-plan-editor" aria-labelledby="av-plan-editor-title">
   <form id="av-plan-editor-form">
@@ -588,4 +604,4 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   </div>
 </dialog>
-<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=tags6"></script><script src="/av-budget.js?v=10" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>
+<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=tags6"></script><script src="/av-budget.js?v=11" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>
