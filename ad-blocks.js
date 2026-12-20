@@ -160,8 +160,36 @@
 
   function markdown(s){let a=node('article'),code=null,list=null;for(let line of s.split('\n')){if(line.startsWith(String.fromCharCode(96).repeat(3))){if(code){a.append(code);code=null}else code=node('pre','');continue}if(code){code.textContent+=line+'\n';continue}let m=line.match(/^(#{1,6})\s+(.*)$/);if(m){list=null;a.append(node('h'+Math.min(6,m[1].length+2),m[2]));continue}if(/^[-*]\s|^\d+\.\s/.test(line)){if(!list){list=node(/^\d/.test(line)?'ol':'ul');a.append(list)}list.append(node('li',line.replace(/^([-*]|\d+\.)\s+/,'')));continue}list=null;if(line.trim())a.append(node(line.startsWith('> ')?'blockquote':'p',line.replace(/^> /,'').replace(/\*\*(.*?)\*\*/g,'$1')))}if(code)a.append(code);return a}
 
-  function render(source) {
-    return enhanceImages(markdown(source));
+  function linkResourceUrls(article, title) {
+    for (const element of article.querySelectorAll("p, li, blockquote")) {
+      if (element.firstElementChild) continue;
+      const text = element.textContent;
+      const fragment = document.createDocumentFragment();
+      let offset = 0;
+      for (const match of text.matchAll(/https?:\/\/[^\s<>"\u201c\u201d]+/gi)) {
+        let address = match[0].replace(/[.,;!?]+$/, "");
+        const opening = (address.match(/\(/g) ?? []).length;
+        while (address.endsWith(")") && (address.match(/\)/g) ?? []).length > opening) address = address.slice(0, -1);
+        let url;
+        try { url = new URL(address); } catch { continue; }
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
+        const link = node("a", address);
+        link.href = url.href;
+        if (text.trim() === address) link.setAttribute("aria-label", "Open " + title + " at " + url.hostname);
+        fragment.append(text.slice(offset, match.index), link);
+        offset = match.index + address.length;
+      }
+      if (offset) {
+        fragment.append(text.slice(offset));
+        element.replaceChildren(fragment);
+      }
+    }
+  }
+
+  function render(source, resourceTitle) {
+    const article = enhanceImages(markdown(source));
+    if (resourceTitle) linkResourceUrls(article, resourceTitle);
+    return article;
   }
 
   window.AdAIBlocks = { mount, render };
