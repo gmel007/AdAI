@@ -160,19 +160,33 @@
 
   function markdown(s){let a=node('article'),code=null,list=null;for(let line of s.split('\n')){if(line.startsWith(String.fromCharCode(96).repeat(3))){if(code){a.append(code);code=null}else code=node('pre','');continue}if(code){code.textContent+=line+'\n';continue}let m=line.match(/^(#{1,6})\s+(.*)$/);if(m){list=null;a.append(node('h'+Math.min(6,m[1].length+2),m[2]));continue}if(/^[-*]\s|^\d+\.\s/.test(line)){if(!list){list=node(/^\d/.test(line)?'ol':'ul');a.append(list)}list.append(node('li',line.replace(/^([-*]|\d+\.)\s+/,'')));continue}list=null;if(line.trim())a.append(node(line.startsWith('> ')?'blockquote':'p',line.replace(/^> /,'').replace(/\*\*(.*?)\*\*/g,'$1')))}if(code)a.append(code);return a}
 
+  function* resourceUrls(text) {
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"\u201c\u201d]+/gi)) {
+    let address = match[0].replace(/[.,;!?]+$/, "");
+    const opening = (address.match(/\(/g) ?? []).length;
+    while (address.endsWith(")") && (address.match(/\)/g) ?? []).length > opening) address = address.slice(0, -1);
+    let url;
+    try { url = new URL(address); } catch { continue; }
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
+      yield { match, address, url };
+    }
+  }
+
+  function firstResourceUrl(source) {
+    for (const block of parse(source)) {
+      if (!["paragraph", "quote", "list"].includes(block.kind)) continue;
+      for (const { url } of resourceUrls(block.text)) return url.href;
+    }
+    return null;
+  }
+
   function linkResourceUrls(article, title) {
     for (const element of article.querySelectorAll("p, li, blockquote")) {
       if (element.firstElementChild) continue;
       const text = element.textContent;
       const fragment = document.createDocumentFragment();
       let offset = 0;
-      for (const match of text.matchAll(/https?:\/\/[^\s<>"\u201c\u201d]+/gi)) {
-        let address = match[0].replace(/[.,;!?]+$/, "");
-        const opening = (address.match(/\(/g) ?? []).length;
-        while (address.endsWith(")") && (address.match(/\)/g) ?? []).length > opening) address = address.slice(0, -1);
-        let url;
-        try { url = new URL(address); } catch { continue; }
-        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
+      for (const { match, address, url } of resourceUrls(text)) {
         const link = node("a", address);
         link.href = url.href;
         if (text.trim() === address) link.setAttribute("aria-label", "Open " + title + " at " + url.hostname);
@@ -192,5 +206,5 @@
     return article;
   }
 
-  window.AdAIBlocks = { mount, render };
+  window.AdAIBlocks = { mount, render, firstResourceUrl };
 })();
