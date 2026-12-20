@@ -231,6 +231,12 @@ function renderTaxonomyEditor() {
         category[0] = next;
         save("Renamed category to " + next + ".");
       }),
+      button("Delete", "Delete category " + name, () => {
+        if (!window.confirm("Delete the category “" + name + "”? Its tags will remain on resources under Other tags.")) return;
+        selectedTags.delete(categoryKey(name));
+        tagCategories.splice(index, 1);
+        save("Deleted category " + name + ". Its tags and resources were kept.");
+      }),
       button("Up", "Move category " + name + " up", () => move(tagCategories, index, index - 1, name), index === 0),
       button("Down", "Move category " + name + " down", () => move(tagCategories, index, index + 1, name), index === tagCategories.length - 1)
     );
@@ -256,6 +262,20 @@ function renderTaxonomyEditor() {
           tagField.value = tagField.value.split(',').map(tag => tagKey(tag.trim()) === oldKey ? ' ' + next : tag).join(',').trim();
           topics[topicIndex] = next;
           save("Renamed subtopic and updated its resources.");
+        }),
+        button("Delete", "Delete subtopic " + topic, () => {
+          if (!window.confirm("Delete the subtopic “" + topic + "”? This removes the tag from resources and keeps the resources themselves.")) return;
+          const key = tagKey(topic);
+          selectedTags.delete(key);
+          library = library.map(resource => {
+            const tags = tagsFor(resource);
+            const remaining = tags.filter(tag => tagKey(tag) !== key);
+            return remaining.length === tags.length ? resource : { ...resource, tags: remaining };
+          });
+          const field = $("resource-tags-edit");
+          field.value = field.value.split(",").filter(tag => tagKey(tag.trim()) !== key).join(",").trim();
+          topics.splice(topicIndex, 1);
+          save("Deleted subtopic " + topic + ". All resources were kept.");
         }),
         button("Up", "Move subtopic " + topic + " up", () => move(topics, topicIndex, topicIndex - 1, topic), topicIndex === 0),
         button("Down", "Move subtopic " + topic + " down", () => move(topics, topicIndex, topicIndex + 1, topic), topicIndex === topics.length - 1)
