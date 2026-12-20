@@ -763,7 +763,7 @@
   }
 
   function comparisonPDF(data) {
-    const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\  function renderPlans() {");
+    const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
     const wrap = (value, size) => {
       const lines = [];
       let current = "";
@@ -777,11 +777,26 @@
       if (current) lines.push(current);
       return lines;
     };
+    function drawApproval(text, ops, y) {
+      text("Church board decision", 36, y, 12, true);
+      const choiceY = y - 24;
+      for (const [label, x] of [["Approved", 36], ["Declined", 144], ["Tabled", 252]]) {
+        ops.push("0.10 0.18 0.23 RG " + x + " " + (choiceY - 2) + " 10 10 re S");
+        text(label, x + 16, choiceY, 10);
+      }
+      const lineY = y - 55;
+      text("Signature", 36, lineY + 2, 10);
+      text("Date", 377, lineY + 2, 10);
+      ops.push("0.10 0.18 0.23 RG 88 " + lineY + " m 354 " + lineY + " l S");
+      ops.push("0.10 0.18 0.23 RG 407 " + lineY + " m 576 " + lineY + " l S");
+    }
+
     const board = boardRecommendation(data);
     const header = boardHeader(data);
     const perPage = header.length ? 4 : board.headline || board.note ? 5 : 6;
     const count = Math.max(1, Math.ceil(data.gear.length / perPage));
     const pages = [];
+    let approvalOnSeparatePage = false;
     for (let page = 0; page < count; page++) {
       const ops = [], links = [];
       const text = (content, x, y, size = 9, bold = false) => ops.push(
@@ -851,12 +866,30 @@
           [row.name, row.a, row.b, row.change].forEach((value, i) => text(value, xs[i], y, 9, bold));
           y -= 17;
         }
+        if (y >= 135) drawApproval(text, ops, Math.min(y - 16, 160));
+        else approvalOnSeparatePage = true;
       }
       text("USD estimates. Positive changes mean Plan B is higher.", 36, 39, 8);
-      text("Page " + (page + 1) + " of " + count, 503, 39, 8);
-      pages.push({ stream: ops.join("\n") + "\n", links });
+      pages.push({ ops, links });
     }
-    return assemblePDF(pages);
+    if (approvalOnSeparatePage) {
+      const ops = [];
+      const text = (content, x, y, size = 9, bold = false) => ops.push(
+        "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 0.10 0.18 0.23 rg 1 0 0 1 " + x + " " + y + " Tm (" + literal(content) + ") Tj ET");
+      text("AdAI | Church Technology", 36, 752, 10, true);
+      text("AV plan comparison", 36, 721, 23, true);
+      let y = 695;
+      for (const name of ["A: " + data.a.name, "B: " + data.b.name]) {
+        for (const line of wrap(name, 75)) { text(line, 36, y, 10); y -= 13; }
+      }
+      drawApproval(text, ops, y - 22);
+      pages.push({ ops, links: [] });
+    }
+    return assemblePDF(pages.map(({ ops, links }, index) => {
+      ops.push("BT /F1 8 Tf 0.10 0.18 0.23 rg 1 0 0 1 503 39 Tm (Page " +
+        (index + 1) + " of " + pages.length + ") Tj ET");
+      return { stream: ops.join("\n") + "\n", links };
+    }));
   }
 
   function renderComparison() {
