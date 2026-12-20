@@ -139,12 +139,90 @@ function renderTaxonomyEditor() {
     save("Moved " + name + ".");
   }
 
+  function moveTopic(source, index, destination, position) {
+    const sourceTopics = source[1];
+    const destinationTopics = destination[1];
+    if (source !== destination && destinationTopics.length >= 40) {
+      notify("This category already has 40 subtopics.");
+      return;
+    }
+    if (source === destination && index < position) position--;
+    if (source === destination && index === position) return;
+    const [topic] = sourceTopics.splice(index, 1);
+    destinationTopics.splice(position, 0, topic);
+    save("Moved " + topic + " to " + destination[0] + ".");
+  }
+
+  let dragged;
+  function clearDrop() {
+    editor.querySelector("[data-drop-position]")?.removeAttribute("data-drop-position");
+  }
+
+  function dragHandle(name, item) {
+    const handle = el("span", "⠿", "resource-taxonomy-handle");
+    handle.title = "Drag " + name;
+    handle.setAttribute("aria-hidden", "true");
+    handle.draggable = true;
+    handle.ondragstart = event => {
+      dragged = item;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", name);
+    };
+    handle.ondragend = () => {
+      dragged = undefined;
+      clearDrop();
+    };
+    return handle;
+  }
+
+  function dropTarget(row, accepts, place, drop) {
+    row.ondragover = event => {
+      if (!dragged || !accepts(dragged)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      clearDrop();
+      row.dataset.dropPosition = place(event, dragged);
+    };
+    row.ondragleave = event => {
+      if (!row.contains(event.relatedTarget)) row.removeAttribute("data-drop-position");
+    };
+    row.ondrop = event => {
+      if (!dragged || !accepts(dragged)) return;
+      event.preventDefault();
+      const item = dragged;
+      dragged = undefined;
+      clearDrop();
+      drop(item, place(event, item));
+    };
+  }
+
+  function edge(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+  }
+
   const allTopics = () => tagCategories.flatMap(([, topics]) => topics);
   editor.replaceChildren();
   for (const [index, category] of tagCategories.entries()) {
     const [name, topics] = category;
     const section = el("section", undefined, "resource-taxonomy-category");
-    section.append(el("h4", name));
+    const heading = el("div", undefined, "resource-taxonomy-row");
+    heading.append(dragHandle(name, { kind: "category", index }), el("h4", name));
+    dropTarget(heading, item => item.kind === "category" ? item.index !== index : item.category !== category,
+      (event, item) => item.kind === "category" ? edge(event) : "inside",
+      (item, position) => {
+        if (item.kind === "topic") {
+          moveTopic(item.category, item.index, category, topics.length);
+          return;
+        }
+        const target = index + (position === "after" ? 1 : 0);
+        const destination = target - (item.index < target ? 1 : 0);
+        if (item.index === destination) return;
+        const [moved] = tagCategories.splice(item.index, 1);
+        tagCategories.splice(destination, 0, moved);
+        save("Moved " + moved[0] + ".");
+      });
+    section.append(heading);
     section.append(
       button("Rename", "Rename category " + name, () => {
         const next = askName("Rename category", name, tagCategories.filter(item => item !== category).map(([label]) => label));
@@ -158,7 +236,10 @@ function renderTaxonomyEditor() {
     );
     const list = el("ol");
     for (const [topicIndex, topic] of topics.entries()) {
-      const item = el("li", topic);
+      const item = el("li", undefined, "resource-taxonomy-row");
+      item.append(dragHandle(topic, { kind: "topic", category, index: topicIndex }), el("span", topic));
+      dropTarget(item, drag => drag.kind === "topic" && (drag.category !== category || drag.index !== topicIndex),
+        edge, (drag, position) => moveTopic(drag.category, drag.index, category, topicIndex + (position === "after" ? 1 : 0)));
       item.append(
         button("Rename", "Rename subtopic " + topic, () => {
           const oldKey = tagKey(topic);
@@ -179,6 +260,22 @@ function renderTaxonomyEditor() {
         button("Up", "Move subtopic " + topic + " up", () => move(topics, topicIndex, topicIndex - 1, topic), topicIndex === 0),
         button("Down", "Move subtopic " + topic + " down", () => move(topics, topicIndex, topicIndex + 1, topic), topicIndex === topics.length - 1)
       );
+      const destination = el("select");
+      destination.setAttribute("aria-label", "Move subtopic " + topic + " to another category");
+      destination.append(new Option("Move to category…", ""));
+      for (const [targetIndex, target] of tagCategories.entries()) {
+        if (target !== category && target[1].length < 40) destination.append(new Option(target[0], String(targetIndex)));
+      }
+      destination.disabled = destination.options.length <= 1;
+      destination.onchange = () => {
+        if (!destination.value) return;
+        const target = tagCategories[Number(destination.value)];
+        moveTopic(category, topicIndex, target, target[1].length);
+        editor.querySelectorAll("select").forEach(control => {
+          if (control.getAttribute("aria-label") === "Move subtopic " + topic + " to another category") control.focus();
+        });
+      };
+      item.append(destination);
       list.append(item);
     }
     section.append(list, button("Add subtopic", "Add subtopic to " + name, () => {
