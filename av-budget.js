@@ -662,6 +662,33 @@
   const compareRows = document.getElementById("av-compare-rows");
   const compareStatus = document.getElementById("av-compare-status");
   const compareDownload = document.getElementById("av-compare-download");
+  const recommendation = document.getElementById("av-compare-recommendation");
+  const preferredPlan = document.getElementById("av-compare-preferred");
+  const recommendationNote = document.getElementById("av-compare-note");
+  const recommendationKey = "adai-av-board-recommendations-v1";
+  const recommendations = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(recommendationKey));
+    if (saved && typeof saved === "object") {
+      for (const [key, value] of Object.entries(saved)) {
+        if (typeof value?.id === "string" && typeof value.note === "string") {
+          recommendations.set(key, { id: value.id, note: value.note.slice(0, 240) });
+        }
+      }
+    }
+  } catch {}
+
+  function comparisonPairKey(a, b) {
+    return JSON.stringify([a.id, b.id].sort());
+  }
+
+  function boardRecommendation(data) {
+    const plan = [data.a, data.b].find(item => item.id === data.preferredId);
+    return {
+      headline: plan ? "Recommended plan: " + (plan.id === data.a.id ? "A" : "B") + " - " + plan.name : "",
+      note: data.note?.trim().slice(0, 240) ?? "",
+    };
+  }
 
   function compareGear(first, second) {
     const identity = item => item.name.trim().replace(/\s+/g, " ").toLowerCase();
@@ -726,7 +753,8 @@
       if (current) lines.push(current);
       return lines;
     };
-    const perPage = 6;
+    const board = boardRecommendation(data);
+    const perPage = board.headline || board.note ? 5 : 6;
     const count = Math.max(1, Math.ceil(data.gear.length / perPage));
     const pages = [];
     for (let page = 0; page < count; page++) {
@@ -737,10 +765,27 @@
       text("AV plan comparison", 36, 721, 23, true);
       wrap("A: " + data.a.name, 75).forEach((line, i) => text(line, 36, 700 - i * 12, 10));
       wrap("B: " + data.b.name, 75).forEach((line, i) => text(line, 36, 670 - i * 12, 10));
+      let tableY = 636;
+      if (page === 0 && (board.headline || board.note)) {
+        let cursor = 638;
+        if (board.headline) {
+          for (const line of wrap(board.headline, 76)) {
+            text(line, 36, cursor, 10, true);
+            cursor -= 12;
+          }
+        }
+        if (board.note) {
+          for (const line of wrap((board.headline ? "Why: " : "Board note: ") + board.note, 90)) {
+            text(line, 36, cursor, 9);
+            cursor -= 12;
+          }
+        }
+        tableY = cursor - 12;
+      }
       const xs = [36, 207, 327, 447];
       [["Gear or cost", "Plan A", "Plan B", "Change (A to B)"]].forEach(row =>
-        row.forEach((label, i) => text(label, xs[i], 636, 9, true)));
-      let y = 615;
+        row.forEach((label, i) => text(label, xs[i], tableY, 9, true)));
+      let y = tableY - 21;
       for (const row of data.gear.slice(page * perPage, (page + 1) * perPage)) {
         const name = wrap(row.name, 32), change = wrap(row.change, 24);
         name.forEach((line, i) => text(line, xs[0], y - i * 11));
@@ -778,7 +823,8 @@
     const a = plans.find(plan => plan.id === compareA.value);
     const b = plans.find(plan => plan.id === compareB.value);
     const valid = !!a && !!b && a.id !== b.id;
-    compareResults.hidden = compareDownload.disabled = !valid;
+    compareResults.hidden = compareDownload.disabled = recommendation.hidden = !valid;
+    preferredPlan.onchange = recommendationNote.oninput = null;
     compareStatus.textContent = valid ? "" : "Choose two different saved plans.";
     compareRows.replaceChildren();
     compareDownload.onclick = null;
@@ -786,6 +832,17 @@
     document.getElementById("av-compare-heading-a").textContent = "A · " + a.name;
     document.getElementById("av-compare-heading-b").textContent = "B · " + b.name;
     const data = comparisonData(a, b);
+    const key = comparisonPairKey(a, b);
+    const saved = recommendations.get(key);
+    preferredPlan.replaceChildren(new Option("No recommendation", ""),
+      new Option("A · " + a.name, a.id), new Option("B · " + b.name, b.id));
+    preferredPlan.value = saved && (saved.id === a.id || saved.id === b.id) ? saved.id : "";
+    recommendationNote.value = saved?.note ?? "";
+    const save = () => {
+      recommendations.set(key, { id: preferredPlan.value, note: recommendationNote.value.slice(0, 240) });
+      try { localStorage.setItem(recommendationKey, JSON.stringify(Object.fromEntries(recommendations))); } catch {}
+    };
+    preferredPlan.onchange = recommendationNote.oninput = save;
     const addRow = (name, left, right, change) => {
       const row = document.createElement("tr");
       const heading = document.createElement("th");
@@ -802,7 +859,7 @@
     for (const row of data.gear) addRow(row.name, itemDetails(row.left), itemDetails(row.right), row.change);
     for (const row of data.totals) addRow(row.name, row.a, row.b, row.change);
     compareDownload.onclick = () => {
-      const url = URL.createObjectURL(new Blob([comparisonPDF(data)], { type: "application/pdf" }));
+      const url = URL.createObjectURL(new Blob([comparisonPDF({ ...data, preferredId: preferredPlan.value, note: recommendationNote.value })], { type: "application/pdf" }));
       const link = document.createElement("a");
       link.href = url;
       link.download = "adai-av-plan-comparison.pdf";
