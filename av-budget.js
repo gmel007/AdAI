@@ -526,6 +526,127 @@
     }
   }
 
+
+  const planDialog = document.getElementById("av-plan-editor");
+  const editForm = document.getElementById("av-plan-editor-form");
+  const editItems = document.getElementById("av-edit-items");
+  const editTemplate = document.getElementById("av-edit-item-template");
+  const editTotal = document.getElementById("av-edit-total");
+  const editError = document.getElementById("av-edit-error");
+  const field = name => editForm.elements.namedItem(name);
+  let editedPlan;
+
+  function addPlanEditorItem(item = { name: "", url: "", cents: 0, quantity: 1 }) {
+    const row = editTemplate.content.firstElementChild.cloneNode(true);
+    const itemField = key => row.querySelector('[data-plan-item="' + key + '"]');
+    itemField("name").value = item.name;
+    itemField("url").value = item.url;
+    itemField("cents").value = (item.cents / 100).toFixed(2);
+    itemField("quantity").value = String(item.quantity);
+    row.querySelector("[data-plan-item-remove]").onclick = () => {
+      row.remove();
+      updatePlanEditorTotal();
+      document.getElementById("av-edit-add").focus();
+    };
+    editItems.append(row);
+    return itemField("name");
+  }
+
+  function updatedPlan(source, name, limit, settings, items) {
+    return { ...source, name, limit, settings, items };
+  }
+
+  function collectPlanEdits() {
+    const name = field("name").value.trim();
+    const limit = readNumber(field("limit").value, "price");
+    const discount = readNumber(field("discount").value, "price");
+    const taxRate = readNumber(field("taxRate").value, "price");
+    const shipping = readNumber(field("shipping").value, "price");
+    if (!name || name.length > 70 || limit === null || discount === null || shipping === null || taxRate === null || taxRate > 10000) return null;
+    const items = [];
+    for (const row of editItems.children) {
+      const value = key => row.querySelector('[data-plan-item="' + key + '"]').value.trim();
+      const itemName = value("name");
+      const rawURL = value("url");
+      const url = productURL(rawURL);
+      const cents = readNumber(value("cents"), "price");
+      const quantity = readNumber(value("quantity"), "quantity");
+      if (!itemName || itemName.length > 100 || (rawURL && !url) || cents === null || !quantity) return null;
+      items.push({ name: itemName, url, cents, quantity, subtotal: cents * quantity });
+    }
+    return updatedPlan(editedPlan, name, limit, { discount, taxRate, shipping, exempt: field("exempt").checked }, items);
+  }
+
+  function updatePlanEditorTotal() {
+    field("taxRate").disabled = field("exempt").checked;
+    const draft = collectPlanEdits();
+    if (!draft) {
+      editTotal.textContent = "Complete the fields to see the updated total.";
+      return;
+    }
+    const summary = planSummary(draft);
+    const position = budgetPosition(summary.total, draft.limit);
+    editTotal.textContent = "Final estimated total " + money(summary.total) + " · " +
+      (position.amount ? money(position.amount) + " " + position.label.toLowerCase() : position.label);
+    editError.textContent = "";
+  }
+
+  function openPlanEditor(plan) {
+    editedPlan = plan;
+    document.getElementById("av-edit-setup").textContent = plan.setup;
+    field("name").value = plan.name;
+    field("limit").value = (plan.limit / 100).toFixed(2);
+    for (const key of ["discount", "taxRate", "shipping"]) {
+      field(key).value = ((plan.settings[key] ?? 0) / 100).toFixed(2);
+    }
+    field("exempt").checked = !!plan.settings.exempt;
+    editItems.replaceChildren();
+    for (const item of plan.items) addPlanEditorItem(item);
+    updatePlanEditorTotal();
+    planDialog.showModal();
+    field("name").focus();
+  }
+
+  function nextVersionName(original, existing) {
+    let version = 2;
+    let candidate;
+    do {
+      const suffix = " (version " + version++ + ")";
+      candidate = original.slice(0, 70 - suffix.length) + suffix;
+    } while (existing.some(plan => plan.name.toLowerCase() === candidate.toLowerCase()));
+    return candidate;
+  }
+
+  document.getElementById("av-edit-add").onclick = () => {
+    addPlanEditorItem().focus();
+    updatePlanEditorTotal();
+  };
+  document.getElementById("av-edit-cancel").onclick = () => planDialog.close();
+  editForm.addEventListener("input", updatePlanEditorTotal);
+  editForm.onsubmit = event => {
+    event.preventDefault();
+    const revised = collectPlanEdits();
+    if (!revised) {
+      editError.textContent = "Check the plan fields and use HTTPS for product links.";
+      return;
+    }
+    const version = event.submitter?.value === "version";
+    if (version) {
+      revised.id = crypto.randomUUID();
+      if (revised.name === editedPlan.name) revised.name = nextVersionName(revised.name, plans);
+    }
+    const next = version ? [...plans, revised] : plans.map(plan => plan.id === revised.id ? revised : plan);
+    if (!storePlans(next)) {
+      editError.textContent = "This browser could not save the changes.";
+      return;
+    }
+    planDialog.close();
+    renderPlans();
+    comparisonStatus.textContent = (version ? "Saved new version " : "Updated ") + revised.name + ".";
+    [...comparisonRows.querySelectorAll("button")].find(button =>
+      button.getAttribute("aria-label") === "Edit saved plan " + revised.name)?.focus();
+  };
+
   function renderPlans() {
     comparison.hidden = plans.length === 0;
     comparisonRows.replaceChildren();
@@ -567,7 +688,12 @@
         renderPlans();
         comparisonStatus.textContent = "Removed " + plan.name + ".";
       };
-      management.append(remove);
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit";
+      edit.setAttribute("aria-label", "Edit saved plan " + plan.name);
+      edit.onclick = () => openPlanEditor(plan);
+      management.append(edit, remove);
       row.append(exports, management);
       comparisonRows.append(row);
     }

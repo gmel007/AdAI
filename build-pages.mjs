@@ -39,6 +39,7 @@ const pageScripts = {
 const pageDialogs = {
   library: ["reader"],
   learning: ["learning-reader"],
+  "church-tech": ["av-plan-editor"],
 };
 const adminIds = new Set(["edit-site", "manage", "manage-prompts", "add-learning-post", "edit-learning-post"]);
 function stripControls(html) {

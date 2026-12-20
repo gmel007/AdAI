@@ -134,6 +134,12 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 .resource-taxonomy-row[data-drop-position="before"] { box-shadow:inset 0 3px #18758c; }
 .resource-taxonomy-row[data-drop-position="after"] { box-shadow:inset 0 -3px #18758c; }
 .resource-taxonomy-row[data-drop-position="inside"] { outline:2px solid #18758c; outline-offset:2px; }
+
+#av-plan-editor { width:min(700px,calc(100% - 32px)); max-height:90vh; overflow:auto; box-sizing:border-box; padding:18px; }
+#av-plan-editor .av-edit-item { margin:8px 0; border:1px solid #9bb0b5; border-radius:7px; }
+#av-plan-editor [name=name] { display:block; width:100%; }
+#av-edit-total { font-weight:700; }
+#av-edit-error { color:#a0232a; }
 </style><link rel="stylesheet" href="/site-editor.css?v=history1"></head><body><header><nav><a class="brand" href="#"><img data-site-image="logo" alt="" hidden>Ad<span>AI</span></a><a href="#library">Resources</a><a href="#prompt-builder">Prompt Builder</a><a href="#learning">What I’m Learning</a><a href="#church-tech">Church Technology</a><a href="#guardrails">Guardrails</a><a href="#about">About</a></nav></header><main><div class="hero"><div class="wrap"><div class="eyebrow" data-site-text="heroLabel">Built for Adventist ministry</div><h1 data-site-text="heroTitle" data-multiline>AI for ministry.<br>Resources for mission.</h1><p data-site-text="heroDescription">Practical guides, prompts and tools to help every church leader use artificial intelligence with wisdom, confidence and purpose.</p><a class="btn primary" href="#library" data-site-text="explore">Explore resources →</a> <a class="btn" href="#start" data-site-text="start">Start with the basics</a><img data-site-image="hero" alt="" hidden><div class="stats"><div><strong id="count">0</strong><small>Resources</small></div><div><strong>4</strong><small>Ministry roles</small></div><div><strong>Free</strong><small>Open access</small></div></div></div></div><section id="library"><div class="wrap"><div class="eyebrow" data-site-text="libraryLabel">The resource library</div><h2 data-site-text="libraryTitle">Find something useful.</h2><p data-site-text="libraryDescription">Choose your ministry role or search for a topic.</p><input class="search" id="search" type="search" placeholder="Search prompts, sermons, discipleship, administration…" aria-label="Search resources"><div class="filters" id="roles"></div><div class="filters" id="types"></div><details id="resource-tag-panel"><summary id="resource-tag-summary">Filter by tags</summary><p>Choose categories or open Subtopics for more specific tags. Resources must match all selections.</p><div id="resource-tag-options" role="group" aria-label="Resource tags"></div><button id="resource-tags-clear" type="button" disabled>Clear tags</button></details><p id="resource-tags-active" role="status"></p><div id="results" class="grid"></div></div></section><section class="band" id="start" aria-labelledby="start-here-heading">
   <div class="wrap">
     <div class="eyebrow" data-site-text="startLabel">Start here</div>
@@ -439,6 +445,42 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   <p id="av-saved-plans-status" role="status"></p>
 </section>
+<dialog id="av-plan-editor" aria-labelledby="av-plan-editor-title">
+  <form id="av-plan-editor-form">
+    <h3 id="av-plan-editor-title">Edit saved AV plan</h3>
+    <p id="av-edit-setup"></p>
+    <label>Plan name <input name="name" maxlength="70" required></label>
+    <div class="av-cost-fields">
+      <label>Budget limit (USD) <input name="limit" type="number" min="0" max="1000000" step="0.01" required></label>
+      <label>Nonprofit discount (USD) <input name="discount" type="number" min="0" max="1000000" step="0.01" required></label>
+      <label>Sales tax (%) <input name="taxRate" type="number" min="0" max="100" step="0.01" required></label>
+      <label>Shipping (USD) <input name="shipping" type="number" min="0" max="1000000" step="0.01" required></label>
+    </div>
+    <label><input name="exempt" type="checkbox"> Tax-exempt purchase</label>
+    <h4>Gear to buy</h4>
+    <div id="av-edit-items"></div>
+    <template id="av-edit-item-template">
+      <fieldset class="av-edit-item">
+        <legend>Gear item</legend>
+        <div class="av-cost-fields">
+          <label>Name <input data-plan-item="name" maxlength="100" required></label>
+          <label>Product link (optional) <input data-plan-item="url" type="url" maxlength="2048"></label>
+          <label>Unit price (USD) <input data-plan-item="cents" type="number" min="0" max="1000000" step="0.01" required></label>
+          <label>Quantity <input data-plan-item="quantity" type="number" min="1" max="1000" step="1" required></label>
+        </div>
+        <button type="button" data-plan-item-remove>Remove item</button>
+      </fieldset>
+    </template>
+    <button type="button" id="av-edit-add">Add gear</button>
+    <p id="av-edit-total" role="status"></p>
+    <p id="av-edit-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="av-edit-cancel">Cancel</button>
+      <button type="submit" value="update">Update plan</button>
+      <button type="submit" value="version">Save as new version</button>
+    </div>
+  </form>
+</dialog>
 <div id="church-purchasing-savings">
   <h4>Before you buy, check nonprofit pricing and sales tax</h4>
   <p>Ask your treasurer or conference office which legal entity should make the purchase and which documents it can share with the vendor. Request a written quote before ordering. A nonprofit discount lowers the price. A sales-tax exemption applies only to qualifying purchases under the relevant state rules. Enter any confirmed discount or exemption in the setup above.</p>
@@ -546,4 +588,4 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   </div>
   </div>
 </dialog>
-<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=tags6"></script><script src="/av-budget.js?v=9" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>
+<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=blocks1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js"></script><script src="/app.js?v=tags6"></script><script src="/av-budget.js?v=10" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>
