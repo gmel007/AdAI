@@ -1203,6 +1203,8 @@
   const dateHeading = document.getElementById("av-plan-date-heading");
   const dateSort = document.getElementById("av-plan-date-sort");
   const filterStatus = document.getElementById("av-plan-filter-status");
+  const exportPlanPDF = document.getElementById("av-plan-export-pdf");
+  const exportPlanCSV = document.getElementById("av-plan-export-csv");
   let dateDirection = "descending";
   let planRecordCells = new Map();
   let planRecordUrls = [];
@@ -1254,9 +1256,93 @@
     dateSort.querySelector("span").textContent = dateDirection === "ascending" ? "↑" : "↓";
     dateSort.setAttribute("aria-label", dateDirection === "ascending"
       ? "Decision date, oldest first. Sort newest first." : "Decision date, newest first. Sort oldest first.");
+    exportPlanPDF.disabled = exportPlanCSV.disabled = !shown || rows.some(row => !row.hidden && row.cells[5].textContent === "Loading…");
     filterStatus.textContent = shown ? shown + " of " + rows.length + " plans shown." :
       (rows.length ? "No plans match this filter." : "");
   }
+
+
+  function visiblePlanRows(body) {
+    return [...body.rows].filter(row => !row.hidden).map(row => ({
+      name: row.cells[0].textContent.trim(),
+      cost: Number(row.dataset.finalCost),
+      decision: row.dataset.boardDecision || row.cells[5].textContent.trim(),
+      date: row.dataset.decisionDate || "",
+    }));
+  }
+
+  function filteredPlanCSV(rows) {
+    const data = [["Plan", "Final cost (USD)", "Board decision", "Decision date"],
+      ...rows.map(row => [row.name, (row.cost / 100).toFixed(2), row.decision, row.date])];
+    return data.map(row => row.map((cell, index) => {
+      const safe = index !== 1 && /^\s*[=+\-@\t\r\n]/.test(cell) ? "'" + cell : cell;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n") + "\r\n";
+  }
+
+  function filteredPlanPDF(rows, filter, direction) {
+    const literal = value => String(value).replace(/[·–—]/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\  decisionFilter.onchange = applyPlanFilters;");
+    const wrap = (value, width) => {
+      const lines = [];
+      let line = "";
+      for (const word of value.split(/\s+/)) {
+        if (line && line.length + word.length + 1 > width) { lines.push(line); line = ""; }
+        const pieces = word.match(new RegExp(".{1," + width + "}", "g")) ?? [];
+        for (const [index, piece] of pieces.entries()) {
+          if (index < pieces.length - 1) lines.push(piece);
+          else line += (line ? " " : "") + piece;
+        }
+      }
+      if (line) lines.push(line);
+      return lines.length ? lines : [""];
+    };
+    const pages = [];
+    const pageSize = 7;
+    const count = Math.max(1, Math.ceil(rows.length / pageSize));
+    for (let index = 0; index < count; index++) {
+      const ops = [];
+      const text = (value, x, y, size = 9, bold = false) => ops.push(
+        "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 0.10 0.18 0.23 rg 1 0 0 1 " + x + " " + y + " Tm (" + literal(value) + ") Tj ET");
+      text("AdAI | Church Technology", 36, 752, 10, true);
+      text("Saved AV plans", 36, 718, 25, true);
+      text("Decision filter: " + (filter || "All decisions") + " | Decision date: " +
+        (direction === "ascending" ? "oldest first" : "newest first"), 36, 692, 10);
+      const xs = [36, 255, 350, 453];
+      ops.push("0.92 0.96 0.96 rg 30 650 552 24 re f");
+      ["Plan", "Final cost (USD)", "Board decision", "Decision date"].forEach((label, column) =>
+        text(label, xs[column], 658, 9, true));
+      let y = 632;
+      for (const row of rows.slice(index * pageSize, (index + 1) * pageSize)) {
+        const columns = [wrap(row.name, 38), [money(row.cost)], wrap(row.decision, 18), wrap(row.date || "Not recorded", 22)];
+        columns.forEach((lines, column) => lines.forEach((line, i) => text(line, xs[column], y - i * 12)));
+        y -= Math.max(...columns.map(lines => lines.length)) * 12 + 12;
+        ops.push("0.82 0.87 0.89 RG 30 " + (y + 10) + " m 582 " + (y + 10) + " l S");
+      }
+      text("Page " + (index + 1) + " of " + count, 503, 39, 8);
+      pages.push({ stream: ops.join("\n") + "\n", links: [] });
+    }
+    return assemblePDF(pages);
+  }
+
+  function downloadFilteredPlans(asPDF) {
+    const rows = visiblePlanRows(comparisonRows);
+    if (!rows.length) return;
+    const file = asPDF
+      ? new Blob([filteredPlanPDF(rows, decisionFilter.value, dateDirection)], { type: "application/pdf" })
+      : new Blob(["\uFEFF", filteredPlanCSV(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    const filter = decisionFilter.value ? "-" + decisionFilter.value.toLowerCase() : "-all";
+    link.download = "adai-saved-av-plans" + filter + (asPDF ? ".pdf" : ".csv");
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  exportPlanPDF.onclick = () => downloadFilteredPlans(true);
+  exportPlanCSV.onclick = () => downloadFilteredPlans(false);
 
   decisionFilter.onchange = applyPlanFilters;
   dateSort.onclick = () => {
@@ -1326,6 +1412,7 @@
     for (const plan of plans) {
       const row = document.createElement("tr");
       const summary = planSummary(plan);
+      row.dataset.finalCost = String(summary.total);
       const position = budgetPosition(summary.total, plan.limit);
       const values = [plan.name, plan.setup, money(summary.total), money(plan.limit),
         position.amount ? money(position.amount) + " " + position.label.toLowerCase() : position.label];
