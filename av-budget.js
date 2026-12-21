@@ -340,6 +340,33 @@
     return assemblePDF(pages);
   }
 
+
+  function approvalFields(objects, fields, y, pageRef) {
+    const add = object => {
+      objects.push(object);
+      return objects.length + " 0 R";
+    };
+    const appearance = (width, height, drawing) => add(
+      "<< /Type /XObject /Subtype /Form /BBox [0 0 " + width + " " + height +
+      "] /Resources << >> /Length " + drawing.length + " >>\nstream\n" + drawing + "endstream");
+    const off = appearance(10, 10, "0.1 0.18 0.23 RG 0.6 w 0.5 0.5 9 9 re S\n");
+    const on = appearance(10, 10, "0.1 0.18 0.23 RG 0.6 w 0.5 0.5 9 9 re S 1.3 w 2 5 m 4 3 l 8 7 l S\n");
+    const decisionIndex = objects.length;
+    const decision = add("");
+    const widgetPrefix = "<< /Type /Annot /Subtype /Widget /F 4 /P " + pageRef + " 0 R ";
+    const choices = [["Approved", 36], ["Declined", 144], ["Tabled", 252]].map(([label, x]) =>
+      add(widgetPrefix + "/Parent " + decision + " /Rect [" + x + " " + (y - 26) + " " + (x + 10) + " " + (y - 16) +
+        "] /BS << /W 0 >> /AS /Off /AP << /N << /Off " + off + " /" + label + " " + on + " >> >> >>"));
+    objects[decisionIndex] = "<< /FT /Btn /Ff 32768 /T (BoardDecision) /TU (Select one church board decision) /V /Off /DV /Off /Kids [" + choices.join(" ") + "] >>";
+    fields.push(decision);
+    const textFields = [["BoardSignature", "Typed board signature", 122, 354, 64], ["BoardDate", "Board decision date", 407, 576, 24]]
+      .map(([key, label, x, right, max]) => add(widgetPrefix + "/FT /Tx /T (" + key + ") /TU (" + label +
+        ") /Rect [" + x + " " + (y - 55) + " " + right + " " + (y - 39) +
+        "] /BS << /W 0 >> /MaxLen " + max + " /V () /DV () /DA (/Helv 10 Tf 0 g) /AP << /N " + appearance(right - x, 16, "") + " >> >>"));
+    fields.push(...textFields);
+    return [...choices, ...textFields];
+  }
+
   function assemblePDF(pages) {
     const objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
@@ -348,14 +375,23 @@
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
     ];
     const kids = [];
-    for (const { stream, links } of pages) {
+    const fields = [];
+    for (const { stream, links, approval } of pages) {
       const pageRef = objects.length + 1;
       const contentRef = pageRef + 1;
-      const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R").join(" ");
+      const refs = links.map((_, i) => (contentRef + 1 + i) + " 0 R");
       kids.push(pageRef + " 0 R");
       objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " +
-        contentRef + " 0 R /Annots [" + refs + "] >>",
+        contentRef + " 0 R /Annots [" + refs.join(" ") + "] >>",
         "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream", ...links);
+      if (approval) {
+        const widgets = approvalFields(objects, fields, approval, pageRef);
+        objects[pageRef - 1] = objects[pageRef - 1].replace("] >>", " " + widgets.join(" ") + "] >>");
+      }
+    }
+    if (fields.length) {
+      objects[0] = "<< /Type /Catalog /Pages 2 0 R /AcroForm " + (objects.length + 1) + " 0 R >>";
+      objects.push("<< /Fields [" + fields.join(" ") + "] /DA (/Helv 10 Tf 0 g) /DR << /Font << /Helv 3 0 R >> >> >>");
     }
     objects[1] = "<< /Type /Pages /Count " + pages.length + " /Kids [" + kids.join(" ") + "] >>";
     let pdf = "%PDF-1.4\n";
@@ -785,9 +821,9 @@
         text(label, x + 16, choiceY, 10);
       }
       const lineY = y - 55;
-      text("Signature", 36, lineY + 2, 10);
+      text("Typed signature", 36, lineY + 2, 10);
       text("Date", 377, lineY + 2, 10);
-      ops.push("0.10 0.18 0.23 RG 88 " + lineY + " m 354 " + lineY + " l S");
+      ops.push("0.10 0.18 0.23 RG 122 " + lineY + " m 354 " + lineY + " l S");
       ops.push("0.10 0.18 0.23 RG 407 " + lineY + " m 576 " + lineY + " l S");
     }
 
@@ -799,6 +835,7 @@
     let approvalOnSeparatePage = false;
     for (let page = 0; page < count; page++) {
       const ops = [], links = [];
+      let approval;
       const text = (content, x, y, size = 9, bold = false) => ops.push(
         "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 0.10 0.18 0.23 rg 1 0 0 1 " + x + " " + y + " Tm (" + literal(content) + ") Tj ET");
       text("AdAI | Church Technology", 36, 752, 10, true);
@@ -866,11 +903,14 @@
           [row.name, row.a, row.b, row.change].forEach((value, i) => text(value, xs[i], y, 9, bold));
           y -= 17;
         }
-        if (y >= 135) drawApproval(text, ops, Math.min(y - 16, 160));
+        if (y >= 135) {
+          approval = Math.min(y - 16, 160);
+          drawApproval(text, ops, approval);
+        }
         else approvalOnSeparatePage = true;
       }
       text("USD estimates. Positive changes mean Plan B is higher.", 36, 39, 8);
-      pages.push({ ops, links });
+      pages.push({ ops, links, approval });
     }
     if (approvalOnSeparatePage) {
       const ops = [];
@@ -883,12 +923,12 @@
         for (const line of wrap(name, 75)) { text(line, 36, y, 10); y -= 13; }
       }
       drawApproval(text, ops, y - 22);
-      pages.push({ ops, links: [] });
+      pages.push({ ops, links: [], approval: y - 22 });
     }
-    return assemblePDF(pages.map(({ ops, links }, index) => {
+    return assemblePDF(pages.map(({ ops, links, approval }, index) => {
       ops.push("BT /F1 8 Tf 0.10 0.18 0.23 rg 1 0 0 1 503 39 Tm (Page " +
         (index + 1) + " of " + pages.length + ") Tj ET");
-      return { stream: ops.join("\n") + "\n", links };
+      return { stream: ops.join("\n") + "\n", links, approval };
     }));
   }
 
