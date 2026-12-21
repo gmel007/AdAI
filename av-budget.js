@@ -1199,6 +1199,11 @@
   compareA.onchange = compareB.onchange = renderComparison;
 
 
+  const decisionFilter = document.getElementById("av-plan-decision-filter");
+  const dateHeading = document.getElementById("av-plan-date-heading");
+  const dateSort = document.getElementById("av-plan-date-sort");
+  const filterStatus = document.getElementById("av-plan-filter-status");
+  let dateDirection = "descending";
   let planRecordCells = new Map();
   let planRecordUrls = [];
   let planRecordRefresh = 0;
@@ -1220,13 +1225,55 @@
     return latest;
   }
 
+
+  function decisionDateValue(date) {
+    if (!date) return null;
+    const stamp = Date.parse(date);
+    return Number.isFinite(stamp) ? stamp : null;
+  }
+
+  function comparePlanDates(a, b, direction) {
+    const left = decisionDateValue(a);
+    const right = decisionDateValue(b);
+    if (left === null) return right === null ? 0 : 1;
+    if (right === null) return -1;
+    return (direction === "ascending" ? 1 : -1) * (left - right);
+  }
+
+  function applyPlanFilters() {
+    const rows = [...planRecordCells.values()].map(([cell]) => cell.closest("tr"));
+    rows.sort((a, b) => comparePlanDates(a.dataset.decisionDate, b.dataset.decisionDate, dateDirection));
+    const selected = decisionFilter.value;
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden = !!selected && row.dataset.boardDecision !== selected;
+      if (!row.hidden) shown++;
+    }
+    comparisonRows.append(...rows);
+    dateHeading.setAttribute("aria-sort", dateDirection);
+    dateSort.querySelector("span").textContent = dateDirection === "ascending" ? "↑" : "↓";
+    dateSort.setAttribute("aria-label", dateDirection === "ascending"
+      ? "Decision date, oldest first. Sort newest first." : "Decision date, newest first. Sort oldest first.");
+    filterStatus.textContent = shown ? shown + " of " + rows.length + " plans shown." :
+      (rows.length ? "No plans match this filter." : "");
+  }
+
+  decisionFilter.onchange = applyPlanFilters;
+  dateSort.onclick = () => {
+    dateDirection = dateDirection === "descending" ? "ascending" : "descending";
+    applyPlanFilters();
+  };
+
   async function refreshPlanRecords() {
     const version = ++planRecordRefresh;
     for (const url of planRecordUrls) URL.revokeObjectURL(url);
     planRecordUrls = [];
-    if (!planRecordCells.size) return;
+    if (!planRecordCells.size) { applyPlanFilters(); return; }
     for (const [decision, date, pdf] of planRecordCells.values()) {
       decision.textContent = "Loading…";
+      const row = decision.closest("tr");
+      row.dataset.boardDecision = "";
+      row.dataset.decisionDate = "";
       date.textContent = "—";
       pdf.textContent = "—";
     }
@@ -1238,8 +1285,15 @@
       const urls = new Map();
       for (const [id, [decision, date, pdf]] of planRecordCells) {
         const entry = latest.get(id);
-        if (!entry) { decision.textContent = "No decision saved"; continue; }
+        const row = decision.closest("tr");
+        if (!entry) {
+          decision.textContent = "Pending";
+          row.dataset.boardDecision = "Pending";
+          continue;
+        }
         const { record, otherId } = entry;
+        row.dataset.boardDecision = record.decision;
+        row.dataset.decisionDate = record.date || "";
         const label = document.createElement("strong");
         label.textContent = record.decision;
         const context = document.createElement("div");
@@ -1261,6 +1315,7 @@
       if (version !== planRecordRefresh) return;
       for (const [decision] of planRecordCells.values()) decision.textContent = "Saved records unavailable";
     }
+    applyPlanFilters();
   }
 
   function renderPlans() {
