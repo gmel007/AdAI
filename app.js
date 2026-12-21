@@ -390,7 +390,9 @@ function resourceCardActions(resource) {
   if (url) {
     const link = el("a", "Visit website", "btn");
     link.href = url;
-    link.setAttribute("aria-label", "Visit website for " + resource.title);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", "Visit website for " + resource.title + " (opens in a new tab)");
     actions.append(link);
   }
   return actions;
