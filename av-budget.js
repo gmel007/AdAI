@@ -937,6 +937,7 @@
   const recordForm = document.getElementById("av-board-record-form");
   const recordFile = document.getElementById("av-board-record-file");
   const recordDecision = document.getElementById("av-board-record-decision");
+  const recordDate = document.getElementById("av-board-record-date");
   const recordSave = document.getElementById("av-board-record-save");
   const recordStatus = document.getElementById("av-board-record-status");
   const recordList = document.getElementById("av-board-record-list");
@@ -968,7 +969,8 @@
   async function recordsFor(pair) {
     const db = await openRecordDatabase();
     return new Promise((resolve, reject) => {
-      const request = db.transaction("pdfs").objectStore("pdfs").index("pair").getAll(pair);
+      const store = db.transaction("pdfs").objectStore("pdfs");
+      const request = pair ? store.index("pair").getAll(pair) : store.getAll();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -1074,6 +1076,7 @@
     const file = recordFile.files[0];
     pendingRecord = null;
     recordDecision.value = "";
+    recordDate.value = "";
     recordSave.disabled = true;
     recordStatus.textContent = "";
     if (!file) return;
@@ -1090,6 +1093,7 @@
       if (version !== readVersion) return;
       pendingRecord = { file, ...board };
       recordDecision.value = board.decision;
+      recordDate.value = board.date;
       recordSave.disabled = false;
       recordStatus.textContent = board.decision
         ? "Read “" + board.decision + "” from the PDF. Confirm it before keeping this copy."
@@ -1104,7 +1108,8 @@
     if (!pendingRecord || recordSave.disabled || !decisions.has(recordDecision.value)) return;
     const pair = activeRecordPair;
     const version = readVersion;
-    const { file, signature, date } = pendingRecord;
+    const { file, signature } = pendingRecord;
+    const date = recordDate.value.trim();
     const decision = recordDecision.value;
     recordSave.disabled = true;
     try {
@@ -1113,6 +1118,7 @@
         signature, date, savedAt: new Date().toISOString(),
       });
       if (pair === activeRecordPair) renderRecordList(pair);
+      refreshPlanRecords();
       if (version !== readVersion) return;
       recordForm.reset();
       pendingRecord = null;
@@ -1192,10 +1198,76 @@
 
   compareA.onchange = compareB.onchange = renderComparison;
 
+
+  let planRecordCells = new Map();
+  let planRecordUrls = [];
+  let planRecordRefresh = 0;
+
+  function latestRecordsByPlan(records, planIds) {
+    const latest = new Map();
+    for (const record of records) {
+      let pair;
+      try { pair = JSON.parse(record.pair); } catch { continue; }
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      for (const [index, id] of pair.entries()) {
+        if (!planIds.has(id)) continue;
+        const previous = latest.get(id);
+        if (!previous || previous.record.savedAt < record.savedAt) {
+          latest.set(id, { record, otherId: pair[1 - index] });
+        }
+      }
+    }
+    return latest;
+  }
+
+  async function refreshPlanRecords() {
+    const version = ++planRecordRefresh;
+    for (const url of planRecordUrls) URL.revokeObjectURL(url);
+    planRecordUrls = [];
+    if (!planRecordCells.size) return;
+    for (const [decision, date, pdf] of planRecordCells.values()) {
+      decision.textContent = "Loading…";
+      date.textContent = "—";
+      pdf.textContent = "—";
+    }
+    try {
+      const records = await recordsFor();
+      if (version !== planRecordRefresh) return;
+      const byId = new Map(plans.map(plan => [plan.id, plan]));
+      const latest = latestRecordsByPlan(records, byId);
+      const urls = new Map();
+      for (const [id, [decision, date, pdf]] of planRecordCells) {
+        const entry = latest.get(id);
+        if (!entry) { decision.textContent = "No decision saved"; continue; }
+        const { record, otherId } = entry;
+        const label = document.createElement("strong");
+        label.textContent = record.decision;
+        const context = document.createElement("div");
+        context.textContent = "Comparison with " + (byId.get(otherId)?.name ?? "a removed plan");
+        decision.replaceChildren(label, context);
+        date.textContent = record.date || "Not recorded";
+        if (!urls.has(record.id)) {
+          const url = URL.createObjectURL(record.pdf);
+          planRecordUrls.push(url);
+          urls.set(record.id, url);
+        }
+        const link = document.createElement("a");
+        link.href = urls.get(record.id);
+        link.download = record.filename;
+        link.textContent = "Download signed PDF";
+        pdf.replaceChildren(link);
+      }
+    } catch {
+      if (version !== planRecordRefresh) return;
+      for (const [decision] of planRecordCells.values()) decision.textContent = "Saved records unavailable";
+    }
+  }
+
   function renderPlans() {
     comparison.hidden = plans.length === 0;
     refreshComparison();
     comparisonRows.replaceChildren();
+    planRecordCells = new Map();
     for (const plan of plans) {
       const row = document.createElement("tr");
       const summary = planSummary(plan);
@@ -1208,6 +1280,9 @@
         cell.textContent = value;
         row.append(cell);
       });
+      const recordCells = Array.from({ length: 3 }, () => document.createElement("td"));
+      planRecordCells.set(plan.id, recordCells);
+      row.append(...recordCells);
       const exports = document.createElement("td");
       const actions = document.createElement("div");
       actions.className = "actions";
@@ -1243,6 +1318,7 @@
       row.append(exports, management);
       comparisonRows.append(row);
     }
+    refreshPlanRecords();
   }
 
   for (const kit of kits) {
