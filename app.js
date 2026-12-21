@@ -380,6 +380,41 @@ function resourceFilterKeys(resource) {
   return keys;
 }
 
+const suggestedWebsiteLabels = new Map([
+  ["mxuyysi1bk1vyttq1xm", ["https://adventistconnect.org/frame/site-upgrade/", "Request a site upgrade"]],
+  ["mxuyyt1zjecc0ai42yp", ["https://www.gcyouthministries.org/resources/spiritual-gifts-assessment/", "Take the assessment"]],
+  ["mxuyyuaqa69b8x2hqep", ["https://www.ministrymagazine.org/", "Read Ministry Magazine"]],
+  ["mxuyyung55k1k0a0dfq", ["https://disciple.org.au/resources/search-engine-optimisation-seo/", "Read the SEO guide"]],
+  ["mxuyywxg70mlhulllz", ["https://varialabs.com/", "Explore VariaLabs"]],
+  ["mxuyyy7vxtyohtax9ha", ["https://communications.adventistchurch.com/templates/", "Browse communications templates"]],
+  ["mxuyyquprm42iyc8n5j", ["https://media.adventistexchange.org/pages/home.php", "Browse Adventist media"]],
+  ["mxuz8u72n007lmgdo9k", ["https://shop.fulleryouthinstitute.org/collections/growing-young", "Browse Growing Young resources"]],
+  ["mxuz8ujkvszcw0qwfjb", ["https://openbible.com/downloads.htm", "Browse Bible downloads"]],
+  ["mxuz8uohl6zl7dl262", ["https://getjoan.com/shop/joan-6-re/", "View the room booking display"]],
+  ["mxuz8uyfw8qgnw4l0ys", ["https://www.nadadventist.org/about/brand-guidelines/color-typography/", "View color and typography guidelines"]],
+  ["mxuz8v8fs64hz9tfp9d", ["https://www.yodeck.com/docs/user-manual/player/", "Read the Yodeck player guide"]],
+  ["mxuz8vit0yj991ab0hjc", ["https://www.ypsisda.net/ministry-toolkit/communication-director.pdf", "Open the communication guide (PDF)"]],
+  ["mxuz8vsra841fepfey", ["https://www.flickr.com/photos/iadmedia/", "Browse the photo archive"]],
+  ["mxuz8w2iw1v8f3ezjgf", ["https://tooolkit.com/", "Browse church design toolkits"]],
+  ["mxuz8wcyu17vn4rw61g", ["https://prochurchmedia.com/design-resources/", "Browse church design resources"]],
+  ["mxuz8wmvv5or0bpwgkp", ["https://videohive.net/category/premiere-pro-templates/logo-stings#", "Browse logo animations"]],
+  ["mxuz8wwt1gnptp3cemw", ["https://procontent.renewedvision.com/", "Browse worship media"]],
+  ["mxuz8x7p2zifs18jkvw", ["https://www.qrcode-tiger.com/", "Create a QR code"]],
+  ["mxuz8xheubx3s2zi9c", ["https://www.canva.com/", "Open Canva"]],
+  ["mxuz8xqwvqd8pm6k0z", ["https://linktr.ee/admin", "Sign in to Linktree"]],
+  ["mxuz8y26bljuhe71ubg", ["https://elements.envato.com/", "Browse Envato assets"]],
+  ["mxuz8ybquu8s97co5ug", ["https://photography.tutsplus.com/video/c/post-production/s/motion-graphics", "Browse motion graphics tutorials"]],
+  ["mxuz8ylgcad1n8b3yq", ["https://free-psd-templates.com/30-free-macbook-mockups-premium-version/", "Browse MacBook mockups"]],
+  ["mxuz8yw4dxmr0ar186d", ["https://placeit.net/mockups/iphone?page=4&f_types=image&f_devices=iPhone%20XS%20Max&f_tags=iPhone", "Browse iPhone mockups"]],
+  ["mxuz8z5uw3nforq0uic", ["https://mailchimp.com/", "Explore Mailchimp"]],
+  ["mxw35qixkmvjde4wpef", ["https://ellenwhiteresearch.com/#context", "Read Ellen White in context"]],
+]);
+
+function defaultWebsiteLabel(resourceId, url) {
+  const suggestion = suggestedWebsiteLabels.get(resourceId);
+  return suggestion && suggestion[0] === url ? suggestion[1] : "Visit website";
+}
+
 function resourceCardActions(resource) {
   const actions = el("div", undefined, "actions");
   const details = el("button", "Open resource");
@@ -389,7 +424,7 @@ function resourceCardActions(resource) {
   const urls = window.AdAIBlocks.resourceWebsiteUrls(resource.body);
   const url = urls.includes(resource.websiteUrl) ? resource.websiteUrl : urls[0];
   if (url) {
-    const label = resource.websiteLabel?.trim() || "Visit website";
+    const label = resource.websiteLabel?.trim() || defaultWebsiteLabel(resource.id, url);
     const link = el("a", label, "btn");
     link.href = url;
     link.target = "_blank";
@@ -509,7 +544,13 @@ function updateWebsiteChoices(preferred) {
   picker.replaceChildren(new Option("First link in resource", ""), ...urls.map(url => new Option(url, url)));
   picker.value = urls.includes(selected) ? selected : "";
   picker.disabled = urls.length === 0;
+  updateWebsiteLabelPlaceholder(urls[0]);
 }
+function updateWebsiteLabelPlaceholder(firstUrl) {
+  const url = $('resource-website').value || firstUrl;
+  $('resource-website-label').placeholder = defaultWebsiteLabel($('edit').value, url);
+}
+$('resource-website').onchange = () => updateWebsiteLabelPlaceholder(window.AdAIBlocks.resourceWebsiteUrls($('body').value)[0]);
 $('body').addEventListener('input', () => updateWebsiteChoices());
 options('role',roles);options('type',types);function editList(selectedId = ""){ $('edit').replaceChildren(new Option('New resource',''),...library.map(r=>new Option(r.title,r.id)));if(library.some(resource=>resource.id===selectedId))$('edit').value=selectedId;fill()}function fill(){let r=library.find(r=>r.id===$('edit').value);$('name').value=r?.title||'';$('role').value=r?.role||'Everyone';$('type').value=r?.type||'Guide';$('desc').value=r?.description||'';$('resource-tags-edit').value=r?tagsFor(r).join(', '):'';$('body').value=r?.body||'';window.AdAIBlocks.mount($('body'));updateWebsiteChoices(r?.websiteUrl ?? '');$('resource-website-label').value=r?.websiteLabel ?? ''}$('edit').onchange=fill;function restore(from, to, message, fallback) {
   const selected = $('edit').value;
