@@ -172,12 +172,13 @@
     }
   }
 
-  function firstResourceUrl(source) {
+  function resourceWebsiteUrls(source) {
+    const urls = new Set();
     for (const block of parse(source)) {
       if (!["paragraph", "quote", "list"].includes(block.kind)) continue;
-      for (const { url } of resourceUrls(block.text)) return url.href;
+      for (const { url } of resourceUrls(block.text)) urls.add(url.href);
     }
-    return null;
+    return [...urls];
   }
 
   function linkResourceUrls(article, title) {
@@ -209,5 +210,5 @@
     return article;
   }
 
-  window.AdAIBlocks = { mount, render, firstResourceUrl };
+  window.AdAIBlocks = { mount, render, resourceWebsiteUrls };
 })();
