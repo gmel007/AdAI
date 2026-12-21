@@ -181,19 +181,21 @@
     return [...urls];
   }
 
-  function linkResourceUrls(article, title) {
+  function linkResourceUrls(article, title, website) {
     for (const element of article.querySelectorAll("p, li, blockquote")) {
       if (element.firstElementChild) continue;
       const text = element.textContent;
       const fragment = document.createDocumentFragment();
       let offset = 0;
       for (const { match, address, url } of resourceUrls(text)) {
-        const link = node("a", address);
+        const host = url.hostname.replace(/^www\./i, "");
+        const label = url.href === website?.url ? website.label
+          : /\.pdf$/i.test(url.pathname) ? "Open PDF from " + host : "Visit " + host;
+        const link = node("a", label);
         link.href = url.href;
         link.target = "_blank";
         link.rel = "noopener";
-        const label = text.trim() === address ? "Open " + title + " at " + url.hostname : address;
-        link.setAttribute("aria-label", label + " (opens in a new tab)");
+        link.setAttribute("aria-label", label + " for " + title + " (opens in a new tab)");
         fragment.append(text.slice(offset, match.index), link);
         offset = match.index + address.length;
       }
@@ -204,9 +206,9 @@
     }
   }
 
-  function render(source, resourceTitle) {
+  function render(source, resourceTitle, website) {
     const article = enhanceImages(markdown(source));
-    if (resourceTitle) linkResourceUrls(article, resourceTitle);
+    if (resourceTitle) linkResourceUrls(article, resourceTitle, website);
     return article;
   }
 
