@@ -189,7 +189,10 @@
       for (const { match, address, url } of resourceUrls(text)) {
         const link = node("a", address);
         link.href = url.href;
-        if (text.trim() === address) link.setAttribute("aria-label", "Open " + title + " at " + url.hostname);
+        link.target = "_blank";
+        link.rel = "noopener";
+        const label = text.trim() === address ? "Open " + title + " at " + url.hostname : address;
+        link.setAttribute("aria-label", label + " (opens in a new tab)");
         fragment.append(text.slice(offset, match.index), link);
         offset = match.index + address.length;
       }
