@@ -932,6 +932,198 @@
     }));
   }
 
+
+  const recordsPanel = document.getElementById("av-board-records");
+  const recordForm = document.getElementById("av-board-record-form");
+  const recordFile = document.getElementById("av-board-record-file");
+  const recordDecision = document.getElementById("av-board-record-decision");
+  const recordSave = document.getElementById("av-board-record-save");
+  const recordStatus = document.getElementById("av-board-record-status");
+  const recordList = document.getElementById("av-board-record-list");
+  const decisions = new Set(["Approved", "Declined", "Tabled"]);
+  const maxRecordBytes = 10 * 1024 * 1024;
+  let activeRecordPair = "";
+  let readVersion = 0;
+  let pendingRecord;
+  let recordDatabase;
+  let pdfLibrary;
+
+  function openRecordDatabase() {
+    if (!recordDatabase) {
+      recordDatabase = new Promise((resolve, reject) => {
+        const request = indexedDB.open("adai-av-board-records", 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("pdfs", { keyPath: "id" }).createIndex("pair", "pair");
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      }).catch(error => {
+        recordDatabase = undefined;
+        throw error;
+      });
+    }
+    return recordDatabase;
+  }
+
+  async function recordsFor(pair) {
+    const db = await openRecordDatabase();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction("pdfs").objectStore("pdfs").index("pair").getAll(pair);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function keepRecord(record) {
+    const db = await openRecordDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction("pdfs", "readwrite");
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore("pdfs").add(record);
+    });
+  }
+
+  function loadPDFLibrary() {
+    if (!pdfLibrary) {
+      pdfLibrary = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "/av-pdf-lib.js?v=1.17.1";
+        script.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF reader unavailable"));
+        script.onerror = () => reject(new Error("PDF reader unavailable"));
+        document.head.append(script);
+      }).catch(error => {
+        pdfLibrary = undefined;
+        throw error;
+      });
+    }
+    return pdfLibrary;
+  }
+
+  async function readBoardFields(library, bytes) {
+    const doc = await library.PDFDocument.load(bytes, { updateMetadata: false });
+    const form = doc.getForm();
+    const text = name => {
+      try { return (form.getTextField(name).getText() ?? "").trim().slice(0, 100); }
+      catch { return ""; }
+    };
+    let selected;
+    try {
+      const radio = form.getRadioGroup("BoardDecision");
+      const marked = radio.acroField.getWidgets().map(widget => widget.getAppearanceState()?.decodeText())
+        .filter(option => decisions.has(option));
+      selected = marked.length === 1 ? marked[0] : marked.length ? "" : radio.getSelected();
+    } catch {}
+    return {
+      decision: decisions.has(selected) ? selected : "",
+      signature: text("BoardSignature"),
+      date: text("BoardDate"),
+    };
+  }
+
+  function renderRecordList(pair) {
+    recordList.replaceChildren();
+    if (!pair) return;
+    recordsFor(pair).then(records => {
+      if (pair !== activeRecordPair) return;
+      recordList.replaceChildren();
+      for (const record of records.sort((a, b) => b.savedAt.localeCompare(a.savedAt))) {
+        const row = document.createElement("li");
+        const headline = document.createElement("strong");
+        headline.textContent = record.decision + " — " + record.filename;
+        const details = [record.signature && "Signed by " + record.signature, record.date && "Board date " + record.date,
+          "Saved " + new Date(record.savedAt).toLocaleDateString()].filter(Boolean);
+        const detail = document.createElement("div");
+        detail.textContent = details.join(" · ");
+        const download = document.createElement("button");
+        download.type = "button";
+        download.textContent = "Download signed PDF";
+        download.onclick = () => {
+          const url = URL.createObjectURL(record.pdf);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = record.filename;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        detail.append(download);
+        row.append(headline, detail);
+        recordList.append(row);
+      }
+    }).catch(() => {
+      if (pair === activeRecordPair) recordStatus.textContent = "This browser could not open its saved PDFs.";
+    });
+  }
+
+  function showRecords(pair) {
+    if (pair === activeRecordPair) return;
+    activeRecordPair = pair;
+    readVersion++;
+    pendingRecord = null;
+    recordForm.reset();
+    recordSave.disabled = true;
+    recordStatus.textContent = "";
+    recordsPanel.hidden = !pair;
+    renderRecordList(pair);
+  }
+
+  recordFile.onchange = async () => {
+    const version = ++readVersion;
+    const file = recordFile.files[0];
+    pendingRecord = null;
+    recordDecision.value = "";
+    recordSave.disabled = true;
+    recordStatus.textContent = "";
+    if (!file) return;
+    if (file.size > maxRecordBytes) {
+      recordStatus.textContent = "Choose a PDF no larger than 10 MB.";
+      return;
+    }
+    recordStatus.textContent = "Reading the completed PDF…";
+    try {
+      const bytes = await file.arrayBuffer();
+      if (!new TextDecoder().decode(bytes.slice(0, 5)).startsWith("%PDF-")) throw new Error("Choose a PDF file.");
+      let board = { decision: "", signature: "", date: "" };
+      try { board = await readBoardFields(await loadPDFLibrary(), bytes); } catch {}
+      if (version !== readVersion) return;
+      pendingRecord = { file, ...board };
+      recordDecision.value = board.decision;
+      recordSave.disabled = false;
+      recordStatus.textContent = board.decision
+        ? "Read “" + board.decision + "” from the PDF. Confirm it before keeping this copy."
+        : "The decision could not be read from the PDF. Choose the decision shown in the signed copy.";
+    } catch (error) {
+      if (version === readVersion) recordStatus.textContent = error.message;
+    }
+  };
+
+  recordForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!pendingRecord || recordSave.disabled || !decisions.has(recordDecision.value)) return;
+    const pair = activeRecordPair;
+    const version = readVersion;
+    const { file, signature, date } = pendingRecord;
+    const decision = recordDecision.value;
+    recordSave.disabled = true;
+    try {
+      await keepRecord({
+        id: crypto.randomUUID(), pair, pdf: file, filename: file.name, decision,
+        signature, date, savedAt: new Date().toISOString(),
+      });
+      if (pair === activeRecordPair) renderRecordList(pair);
+      if (version !== readVersion) return;
+      recordForm.reset();
+      pendingRecord = null;
+      recordStatus.textContent = "Signed PDF kept in this browser. Board decision: " + decision + ".";
+    } catch {
+      if (version !== readVersion) return;
+      recordSave.disabled = false;
+      recordStatus.textContent = "This browser could not save the PDF. Keep the original file.";
+    }
+  };
+
   function renderComparison() {
     const a = plans.find(plan => plan.id === compareA.value);
     const b = plans.find(plan => plan.id === compareB.value);
@@ -942,6 +1134,7 @@
     compareStatus.textContent = valid ? "" : "Choose two different saved plans.";
     compareRows.replaceChildren();
     compareDownload.onclick = null;
+    showRecords(valid ? comparisonPairKey(a, b) : "");
     if (!valid) return;
     document.getElementById("av-compare-heading-a").textContent = "A · " + a.name;
     document.getElementById("av-compare-heading-b").textContent = "B · " + b.name;
