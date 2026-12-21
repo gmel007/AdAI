@@ -13,7 +13,7 @@ function validWebsiteUrl(value) {
   } catch { return false; }
 }
 
-function valid(a){return Array.isArray(a)&&a.length<=2000&&new Set(a.map(r=>r?.id)).size===a.length&&a.every(r=>r&&validWebsiteUrl(r.websiteUrl)&&['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&r.id.length<=128&&r.title.trim().length>0&&r.title.length<=250&&r.description.length<=2000&&r.body.length<=100000&&roles.includes(r.role)&&types.includes(r.type)&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.length<=12&&r.tags.every(tag=>typeof tag==='string'&&tag.trim()&&tag.length<=40)))}
+function valid(a){return Array.isArray(a)&&a.length<=2000&&new Set(a.map(r=>r?.id)).size===a.length&&a.every(r=>r&&validWebsiteUrl(r.websiteUrl)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string'&&r.websiteLabel.length<=60)&&['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&r.id.length<=128&&r.title.trim().length>0&&r.title.length<=250&&r.description.length<=2000&&r.body.length<=100000&&roles.includes(r.role)&&types.includes(r.type)&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.length<=12&&r.tags.every(tag=>typeof tag==='string'&&tag.trim()&&tag.length<=40)))}
 function validTaxonomy(value) {
   const validName = name => typeof name === "string" && name === name.trim() && name.length > 0 && name.length <= 40;
   return Array.isArray(value) && value.length <= 30 && value.every(group =>
