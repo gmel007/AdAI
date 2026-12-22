@@ -39,6 +39,14 @@ function content(body) {
   return window.AdAIBlocks.render(body);
 }
 
+async function openPublishedPost(id) {
+  current = await request({ id });
+  get("learning-reader-title").textContent = current.title;
+  get("learning-reader-byline").textContent = byline(current);
+  get("learning-reader-body").replaceChildren(content(current.body));
+  reader.showModal();
+}
+
 function showPosts() {
   const entries = [...posts.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   list.replaceChildren(...entries.map(post => {
@@ -55,11 +63,7 @@ function showPosts() {
       button.disabled = true;
       get("learning-feed-status").textContent = "";
       try {
-        current = await request({ id: post.id });
-        get("learning-reader-title").textContent = current.title;
-        get("learning-reader-byline").textContent = byline(current);
-        get("learning-reader-body").replaceChildren(content(current.body));
-        reader.showModal();
+        await openPublishedPost(post.id);
       } catch (error) {
         get("learning-feed-status").textContent = error.message;
       } finally {
@@ -87,7 +91,15 @@ async function load(next = null) {
   }
 }
 more.onclick = () => load(cursor);
-load();
+const linkedPost = new URLSearchParams(location.search).get("post");
+load().then(async () => {
+  if (!linkedPost) return;
+  try {
+    await openPublishedPost(linkedPost);
+  } catch (error) {
+    get("learning-feed-status").textContent = error.message;
+  }
+});
 
 const draft = () => Object.fromEntries(fields.map(key => [key, get("learning-" + key).value]));
 function showDraft() {

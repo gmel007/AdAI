@@ -6,6 +6,7 @@ const routes = {
   start: ["/start-here", "Start Here"],
   "prompt-builder": ["/prompt-builder", "Prompt Builder"],
   learning: ["/learning", "What I’m Learning"],
+  "board-toolkit": ["/church-board-toolkit", "Church Board Toolkit"],
   "church-tech": ["/church-technology", "Church Technology"],
   "compare-ai": ["/compare-ai", "Compare AI Tools"],
   ethics: ["/responsible-ai", "Responsible AI"],
