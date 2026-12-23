@@ -419,7 +419,7 @@ function resourceWebsite(resource) {
   const urls = window.AdAIBlocks.resourceWebsiteUrls(resource.body);
   const url = urls.includes(resource.websiteUrl) ? resource.websiteUrl : urls[0];
   if (!url) return;
-  return { url, label: resource.websiteLabel?.trim() || defaultWebsiteLabel(resource.id, url) };
+  return { url, label: resource.websiteLabel?.trim() || filterLabel(defaultWebsiteLabel(resource.id, url)) };
 }
 
 function resourceCardActions(resource) {
@@ -435,7 +435,7 @@ function resourceCardActions(resource) {
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener";
-    link.setAttribute("aria-label", label + " for " + resource.title + " (opens in a new tab)");
+    link.setAttribute("aria-label", libraryText(label + " for " + resource.title + " (opens in a new tab)", label + " — " + resource.title + " (se abre en una pestaña nueva)"));
     actions.append(link);
   }
   return actions;
@@ -642,11 +642,26 @@ function renderTagFilter() {
 
 const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',filterLabel(v),v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){updateLibraryLanguage();renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile');c.append(el('span',filterLabel(r.type)+' · '+filterLabel(r.role),'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),resourceCardActions(r));return c}));if(!found.length)$('results').append(el('p',libraryText("No matching resources. Try another search.", "No hay resultados. Prueba otra búsqueda.")))}function resourceDetails(resource) {
   const website = resourceWebsite(resource);
-  const content = window.AdAIBlocks.render(resource.body, resource.title, website);
-  if (content.querySelector("a")) content.append(el("p", "Links open in a new tab.", "privacy-note"));
+  const content = window.AdAIBlocks.render(resource.body, resource.title, website, libraryText("en", "es"));
+  if (content.querySelector("a")) content.append(el("p", libraryText("Links open in a new tab.", "Los enlaces se abren en una pestaña nueva."), "privacy-note"));
   return content;
 }
-function read(r){current=r;$('reading').replaceChildren(el('span',r.role+' · '+r.type,'tag'),el('h2',r.title),resourceDetails(r),tagSummary(r));$('readstatus').textContent='';$('reader').showModal()}function download(name,content,mime){let url=URL.createObjectURL(new Blob([content],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('copy').onclick=async()=>{try{if (!await window.copyAdAIText(current.body)) throw new Error("Clipboard unavailable");$('readstatus').textContent='Copied.'}catch{$('readstatus').textContent='Clipboard unavailable. Download the file instead.'}};$('download').onclick=()=>download(current.title.replace(/[^a-z0-9]+/gi,'-')+'.md',current.body,'text/markdown');function options(id,items){$(id).replaceChildren(...items.map(v=>new Option(v,v)))}if($('admin')){
+function read(resource) {
+  current = resource;
+  const reader = $("reader");
+  reader.lang = libraryText("en", "es");
+  $("resource-reader-close").textContent = libraryText("Close", "Cerrar");
+  $("copy").textContent = libraryText("Copy resource text", "Copiar texto del recurso");
+  $("download").textContent = libraryText("Download .md", "Descargar .md");
+  const title = el("h2", resource.title);
+  title.id = "resource-reader-title";
+  $("reading").replaceChildren(
+    el("span", filterLabel(resource.role) + " · " + filterLabel(resource.type), "tag"),
+    title, resourceDetails(resource), tagSummary(resource)
+  );
+  $("readstatus").textContent = "";
+  reader.showModal();
+}function download(name,content,mime){let url=URL.createObjectURL(new Blob([content],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('copy').onclick=async()=>{try{if (!await window.copyAdAIText(current.body)) throw new Error("Clipboard unavailable");$('readstatus').textContent=libraryText("Copied.", "Texto copiado.")}catch{$('readstatus').textContent=libraryText("Clipboard unavailable. Download the file instead.", "No se pudo copiar el texto. Puedes descargar el archivo.")}};$('download').onclick=()=>download(current.title.replace(/[^a-z0-9]+/gi,'-')+'.md',current.body,'text/markdown');function options(id,items){$(id).replaceChildren(...items.map(v=>new Option(v,v)))}if($('admin')){
 function updateWebsiteChoices(preferred) {
   const picker = $('resource-website');
   const urls = window.AdAIBlocks.resourceWebsiteUrls($('body').value);

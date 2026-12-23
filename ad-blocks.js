@@ -181,7 +181,8 @@
     return [...urls];
   }
 
-  function linkResourceUrls(article, title, website) {
+  function linkResourceUrls(article, title, website, locale) {
+    const spanish = locale === "es";
     for (const element of article.querySelectorAll("p, li, blockquote")) {
       if (element.firstElementChild) continue;
       const text = element.textContent;
@@ -190,12 +191,12 @@
       for (const { match, address, url } of resourceUrls(text)) {
         const host = url.hostname.replace(/^www\./i, "");
         const label = url.href === website?.url ? website.label
-          : /\.pdf$/i.test(url.pathname) ? "Open PDF from " + host : "Visit " + host;
+          : /\.pdf$/i.test(url.pathname) ? (spanish ? "Abrir PDF de " : "Open PDF from ") + host : (spanish ? "Visitar " : "Visit ") + host;
         const link = node("a", label);
         link.href = url.href;
         link.target = "_blank";
         link.rel = "noopener";
-        link.setAttribute("aria-label", label + " for " + title + " (opens in a new tab)");
+        link.setAttribute("aria-label", spanish ? label + " — " + title + " (se abre en una pestaña nueva)" : label + " for " + title + " (opens in a new tab)");
         fragment.append(text.slice(offset, match.index), link);
         offset = match.index + address.length;
       }
@@ -206,9 +207,9 @@
     }
   }
 
-  function render(source, resourceTitle, website) {
+  function render(source, resourceTitle, website, locale) {
     const article = enhanceImages(markdown(source));
-    if (resourceTitle) linkResourceUrls(article, resourceTitle, website);
+    if (resourceTitle) linkResourceUrls(article, resourceTitle, website, locale);
     return article;
   }
 
