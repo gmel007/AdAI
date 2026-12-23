@@ -424,7 +424,7 @@ function resourceWebsite(resource) {
 
 function resourceCardActions(resource) {
   const actions = el("div", undefined, "actions");
-  const details = el("button", "Open resource");
+  const details = el("button", libraryText("Open resource", "Abrir recurso"));
   details.type = "button";
   details.onclick = () => read(resource);
   actions.append(details);
@@ -442,6 +442,97 @@ function resourceCardActions(resource) {
 }
 
 const spanishTag = tagKey("Spanish");
+let libraryInSpanish = false;
+const spanishLabels = new Map(Object.entries({
+  "All roles": "Todos los públicos",
+  "Everyone": "Todos",
+  "Pastors": "Pastores",
+  "Elders": "Ancianos",
+  "Church leaders": "Líderes de iglesia",
+  "All types": "Todos los tipos",
+  "Guide": "Guía",
+  "Prompt": "Instrucción para IA",
+  "Template": "Plantilla",
+  "AI and Digital Literacy": "IA y alfabetización digital",
+  "AI Basics": "Fundamentos de IA",
+  "AI Prompts": "Instrucciones para IA",
+  "Responsible AI": "IA responsable",
+  "Privacy": "Privacidad",
+  "Source Verification": "Verificación de fuentes",
+  "Bible Study and Theology": "Estudio bíblico y teología",
+  "Bible Study": "Estudio bíblico",
+  "Biblical Interpretation": "Interpretación bíblica",
+  "Theology": "Teología",
+  "Sabbath School": "Escuela Sabática",
+  "Discussion Questions": "Preguntas para conversar",
+  "Preaching and Pastoral Ministry": "Predicación y ministerio pastoral",
+  "Sermon Prep": "Preparación de sermones",
+  "Sermon Illustrations": "Ilustraciones para sermones",
+  "Expository Preaching": "Predicación expositiva",
+  "Pastoral Ministry": "Ministerio pastoral",
+  "Church Leadership and Administration": "Liderazgo y administración de iglesia",
+  "Church Leadership": "Liderazgo de iglesia",
+  "Board Meetings": "Reuniones de junta",
+  "Meeting Agendas": "Agendas de reunión",
+  "Volunteer Coordination": "Coordinación de voluntarios",
+  "Facilities": "Instalaciones",
+  "Room Scheduling": "Reserva de salas",
+  "Discipleship, Youth and Outreach": "Discipulado, jóvenes y misión",
+  "Discipleship": "Discipulado",
+  "New Member Follow-Up": "Seguimiento de nuevos miembros",
+  "Outreach": "Evangelización",
+  "Youth Ministry": "Ministerio juvenil",
+  "Pathfinders": "Conquistadores",
+  "Lesson Planning": "Planificación de lecciones",
+  "Assessments": "Evaluaciones",
+  "Sabbath": "Sábado",
+  "Fellowship": "Convivencia",
+  "Event Planning": "Planificación de eventos",
+  "Communications and Websites": "Comunicaciones y sitios web",
+  "Communications": "Comunicaciones",
+  "Church Websites": "Sitios web de iglesias",
+  "Announcements": "Anuncios",
+  "Social Media": "Redes sociales",
+  "Email Marketing": "Comunicación por correo electrónico",
+  "QR Codes": "Códigos QR",
+  "Design and Worship Media": "Diseño y medios para la adoración",
+  "Design and Media": "Diseño y medios",
+  "Branding": "Identidad visual",
+  "Photography": "Fotografía",
+  "Motion Graphics": "Gráficos animados",
+  "Worship Media": "Medios para la adoración",
+  "Stock Media": "Recursos multimedia de archivo",
+  "Mockups": "Maquetas",
+  "Church Technology": "Tecnología para iglesias",
+  "Digital Signage": "Señalización digital",
+  "Adventist and Spanish Resources": "Recursos adventistas y en español",
+  "Adventist Resources": "Recursos adventistas",
+  "Spanish": "Español",
+  "Tutorials, Templates and Downloads": "Tutoriales, plantillas y descargas",
+  "Tutorials": "Tutoriales",
+  "Templates": "Plantillas",
+  "Downloads": "Descargas",
+  "Books": "Libros",
+  "Articles": "Artículos",
+  "Visit website": "Visitar sitio web"
+}));
+const libraryText = (en, es) => libraryInSpanish ? es : en;
+const filterLabel = name => libraryInSpanish ? spanishLabels.get(name) ?? name : name;
+
+function updateLibraryLanguage() {
+  const section = $("library");
+  section.lang = libraryText("en", "es");
+  for (const element of section.querySelectorAll("[data-library-en]")) element.hidden = libraryInSpanish;
+  for (const element of section.querySelectorAll("[data-library-es]")) element.hidden = !libraryInSpanish;
+  $("search").placeholder = libraryText("Search prompts, sermons, discipleship, administration…", "Buscar instrucciones, sermones, discipulado, administración…");
+  $("search").setAttribute("aria-label", libraryText("Search resources", "Buscar recursos"));
+  $("resource-tag-options").setAttribute("aria-label", libraryText("Resource tags", "Etiquetas de recursos"));
+  $("resource-tags-clear").textContent = libraryText("Clear tags", "Borrar etiquetas");
+  const toggle = $("resource-spanish");
+  toggle.textContent = libraryText("Español", "English");
+  toggle.lang = libraryText("es", "en");
+}
+
 
 function showOnlyResourceTag(key) {
   selectedTags.clear();
@@ -458,9 +549,9 @@ function tagSummary(resource) {
   tags.setAttribute("role", "group");
   tags.setAttribute("aria-label", "Resource tags for " + resource.title);
   for (const tag of tagsFor(resource)) {
-    const chip = el("button", tag, "tag");
+    const chip = el("button", filterLabel(tag), "tag");
     chip.type = "button";
-    chip.setAttribute("aria-label", "See all resources tagged " + tag);
+    chip.setAttribute("aria-label", libraryText("See all resources tagged ", "Ver todos los recursos con la etiqueta ") + filterLabel(tag));
     chip.onclick = () => {
       if ($("reader").open) $("reader").close();
       $("resource-tag-panel").open = true;
@@ -513,7 +604,7 @@ function renderTagFilter() {
     if (!available.has(key)) selectedTags.delete(key);
   }
 
-  const optionsKey = JSON.stringify([groups, [...labels].sort()]);
+  const optionsKey = JSON.stringify([libraryInSpanish, groups, [...labels].sort()]);
   const container = $("resource-tag-options");
   if (optionsKey !== tagOptionsKey) {
     tagOptionsKey = optionsKey;
@@ -521,15 +612,15 @@ function renderTagFilter() {
     for (const [category, keys] of groups) {
       const section = el("div", undefined, "resource-tag-category");
       const group = el("details", undefined, "resource-tag-subtopics");
-      group.append(el("summary", "Subtopics", "resource-tag-subtopic-label"));
-      group.firstElementChild.setAttribute("aria-label", "Subtopics for " + category);
-      group.append(...keys.map(key => filterCheckbox(key, labels.get(key))));
-      section.append(filterCheckbox(categoryKey(category), category), group);
+      group.append(el("summary", libraryText("Subtopics", "Subtemas"), "resource-tag-subtopic-label"));
+      group.firstElementChild.setAttribute("aria-label", libraryText("Subtopics for ", "Subtemas de ") + filterLabel(category));
+      group.append(...keys.map(key => filterCheckbox(key, filterLabel(labels.get(key)))));
+      section.append(filterCheckbox(categoryKey(category), filterLabel(category)), group);
       container.append(section);
     }
     if (otherTags.length) {
       const other = el("details", undefined, "resource-tag-category");
-      other.append(el("summary", "Other tags"), ...otherTags.map(key => filterCheckbox(key, labels.get(key))));
+      other.append(el("summary", libraryText("Other tags", "Otras etiquetas")), ...otherTags.map(key => filterCheckbox(key, filterLabel(labels.get(key)))));
       container.append(other);
     }
   }
@@ -540,16 +631,16 @@ function renderTagFilter() {
       if (subgroup && subgroup !== $("resource-tag-panel")) subgroup.open = true;
     }
   }
-  const selected = [...selectedTags].map(key => available.get(key));
+  const selected = [...selectedTags].map(key => filterLabel(available.get(key)));
   $("resource-tag-summary").textContent = selected.length
-    ? "Filter by tags (" + selected.length + " selected)"
-    : "Filter by tags";
-  $("resource-tags-active").textContent = selected.length ? "Showing matches for " + selected.join(" + ") : "";
+    ? libraryText("Filter by tags (" + selected.length + " selected)", "Filtrar por etiquetas (" + selected.length + " seleccionadas)")
+    : libraryText("Filter by tags", "Filtrar por etiquetas");
+  $("resource-tags-active").textContent = selected.length ? libraryText("Showing matches for ", "Resultados para ") + selected.join(" + ") : "";
   $("resource-tags-clear").disabled = selected.length === 0;
-  $("resource-spanish").setAttribute("aria-pressed", String(selectedTags.has(spanishTag)));
+  $("resource-spanish").setAttribute("aria-pressed", String(libraryInSpanish));
 }
 
-const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',v,v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile');c.append(el('span',r.type+' · '+r.role,'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),resourceCardActions(r));return c}));if(!found.length)$('results').append(el('p','No matching resources. Try another search.'))}function resourceDetails(resource) {
+const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',filterLabel(v),v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){updateLibraryLanguage();renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile');c.append(el('span',filterLabel(r.type)+' · '+filterLabel(r.role),'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),resourceCardActions(r));return c}));if(!found.length)$('results').append(el('p',libraryText("No matching resources. Try another search.", "No hay resultados. Prueba otra búsqueda.")))}function resourceDetails(resource) {
   const website = resourceWebsite(resource);
   const content = window.AdAIBlocks.render(resource.body, resource.title, website);
   if (content.querySelector("a")) content.append(el("p", "Links open in a new tab.", "privacy-note"));
@@ -581,8 +672,8 @@ options('role',roles);options('type',types);function editList(selectedId = ""){ 
 $('resource-undo').onclick=()=>restore(resourceUndo,resourceRedo,"Change undone.",$('resource-redo'));
 $('resource-redo').onclick=()=>restore(resourceRedo,resourceUndo,"Change redone.",$('resource-undo'));
 $('manage').onclick=async()=>{await resourceLibraryLoaded;editList();renderTaxonomyEditor();updateResourceHistory();if(!$('admin').open)$('admin').showModal()};const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);$('save').onclick=()=>{if(!$('name').value.trim()||!$('body').value.trim()){$('status').textContent='Title and content are required.';return}const tags = [...new Map($('resource-tags-edit').value.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => [tag.toLowerCase(), tag])).values()];if(tags.length>12||tags.some(tag=>tag.length>40)){$('status').textContent='Use up to 12 tags of 40 characters each.';return;}const websiteUrl=$('resource-website').value;const websiteLabel=$('resource-website-label').value.trim();let r={tags,...(websiteLabel ? {websiteLabel} : {}),...(websiteUrl ? {websiteUrl} : {}),id:$('edit').value||uid(),title:$('name').value.trim(),role:$('role').value,type:$('type').value,description:$('desc').value,body:$('body').value};library=[...library.filter(x=>x.id!==r.id),r];persist()};$('remove').onclick=()=>{if($('edit').value&&confirm('Delete this resource locally?')){library=library.filter(r=>r.id!==$('edit').value);persist()}};$('upload').onchange=async()=>{for(let f of $('upload').files){let body=await f.text();library.push({id:uid(),title:body.match(/^#\s+(.+)$/m)?.[1]||f.name.replace(/\.md$/i,''),role:'Everyone',type:'Guide',description:'Imported Markdown resource',body})}persist();$('upload').value=''};$('export').onclick=()=>download('resources.json',JSON.stringify(library,null,2),'application/json');$('reset').onclick=()=>{if(confirm('Discard local edits and reload published resources?')){localStorage.removeItem(key);location.reload()}};} $('resource-spanish').onclick = () => {
-  const onlySpanish = selectedTags.size === 1 && selectedTags.has(spanishTag);
-  showOnlyResourceTag(onlySpanish ? null : spanishTag);
+  libraryInSpanish = !libraryInSpanish;
+  showOnlyResourceTag(libraryInSpanish ? spanishTag : null);
 };
 $('resource-tags-clear').onclick=()=>{selectedTags.clear();render()};$('search').oninput=render;const resourceLibraryLoaded=(async()=>{try{let res=await fetch('/api/resources?include=taxonomy',{cache:'no-cache'});if(!res.ok)res=await fetch('/resources.json',{cache:'no-cache'});if(res.ok){let data=await res.json();if(valid(data))library=data;else if(valid(data?.resources)){library=data.resources;if(validTaxonomy(data.taxonomy))tagCategories=data.taxonomy}}}catch{}try{let saved=JSON.parse(localStorage.getItem(key));if($('admin')&&valid(saved))library=saved;else if($('admin')&&valid(saved?.resources)){library=saved.resources;if(validTaxonomy(saved.taxonomy))tagCategories=saved.taxonomy}}catch{}if($('admin'))resetResourceHistory(resourceSnapshot());render()})();
 if($('publish'))$('publish').onclick=async()=>{const token=$('adminToken').value;$('adminToken').value='';if(!token){$('status').textContent='Enter your administrator access key.';return}if(!confirm('Publish this entire library for all visitors?'))return;$('publish').disabled=true;updateResourceHistory();const submitted=resourceSnapshot();try{const res=await fetch('/admin?api=resources',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:submitted});if(!res.ok)throw Error('Publishing failed (HTTP '+res.status+'). Check access key and Cloudflare configuration.');if(submitted===resourceSnapshot()){localStorage.removeItem(key);resetResourceHistory(submitted);$('status').textContent='Published. Changes may take up to a minute to reach all visitors.'}else{$('status').textContent='Published. Newer changes are still in your draft.'}}catch(e){$('status').textContent=e.message}finally{$('publish').disabled=false;updateResourceHistory()}};
