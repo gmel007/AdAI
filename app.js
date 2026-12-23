@@ -441,6 +441,17 @@ function resourceCardActions(resource) {
   return actions;
 }
 
+const spanishTag = tagKey("Spanish");
+
+function showOnlyResourceTag(key) {
+  selectedTags.clear();
+  if (key) selectedTags.add(key);
+  role = "All roles";
+  type = "All types";
+  $("search").value = "";
+  render();
+}
+
 function tagSummary(resource) {
   const tags = el("div", undefined, "resource-tag-chips");
   if (!tagsFor(resource).length) return "";
@@ -452,13 +463,8 @@ function tagSummary(resource) {
     chip.setAttribute("aria-label", "See all resources tagged " + tag);
     chip.onclick = () => {
       if ($("reader").open) $("reader").close();
-      selectedTags.clear();
-      selectedTags.add(tagKey(tag));
-      role = "All roles";
-      type = "All types";
-      $("search").value = "";
       $("resource-tag-panel").open = true;
-      render();
+      showOnlyResourceTag(tagKey(tag));
       $("resource-tag-summary").focus();
     };
     tags.append(chip);
@@ -540,6 +546,7 @@ function renderTagFilter() {
     : "Filter by tags";
   $("resource-tags-active").textContent = selected.length ? "Showing matches for " + selected.join(" + ") : "";
   $("resource-tags-clear").disabled = selected.length === 0;
+  $("resource-spanish").setAttribute("aria-pressed", String(selectedTags.has(spanishTag)));
 }
 
 const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',v,v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile');c.append(el('span',r.type+' · '+r.role,'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),resourceCardActions(r));return c}));if(!found.length)$('results').append(el('p','No matching resources. Try another search.'))}function resourceDetails(resource) {
@@ -573,5 +580,9 @@ options('role',roles);options('type',types);function editList(selectedId = ""){ 
 }
 $('resource-undo').onclick=()=>restore(resourceUndo,resourceRedo,"Change undone.",$('resource-redo'));
 $('resource-redo').onclick=()=>restore(resourceRedo,resourceUndo,"Change redone.",$('resource-undo'));
-$('manage').onclick=async()=>{await resourceLibraryLoaded;editList();renderTaxonomyEditor();updateResourceHistory();if(!$('admin').open)$('admin').showModal()};const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);$('save').onclick=()=>{if(!$('name').value.trim()||!$('body').value.trim()){$('status').textContent='Title and content are required.';return}const tags = [...new Map($('resource-tags-edit').value.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => [tag.toLowerCase(), tag])).values()];if(tags.length>12||tags.some(tag=>tag.length>40)){$('status').textContent='Use up to 12 tags of 40 characters each.';return;}const websiteUrl=$('resource-website').value;const websiteLabel=$('resource-website-label').value.trim();let r={tags,...(websiteLabel ? {websiteLabel} : {}),...(websiteUrl ? {websiteUrl} : {}),id:$('edit').value||uid(),title:$('name').value.trim(),role:$('role').value,type:$('type').value,description:$('desc').value,body:$('body').value};library=[...library.filter(x=>x.id!==r.id),r];persist()};$('remove').onclick=()=>{if($('edit').value&&confirm('Delete this resource locally?')){library=library.filter(r=>r.id!==$('edit').value);persist()}};$('upload').onchange=async()=>{for(let f of $('upload').files){let body=await f.text();library.push({id:uid(),title:body.match(/^#\s+(.+)$/m)?.[1]||f.name.replace(/\.md$/i,''),role:'Everyone',type:'Guide',description:'Imported Markdown resource',body})}persist();$('upload').value=''};$('export').onclick=()=>download('resources.json',JSON.stringify(library,null,2),'application/json');$('reset').onclick=()=>{if(confirm('Discard local edits and reload published resources?')){localStorage.removeItem(key);location.reload()}};} $('resource-tags-clear').onclick=()=>{selectedTags.clear();render()};$('search').oninput=render;const resourceLibraryLoaded=(async()=>{try{let res=await fetch('/api/resources?include=taxonomy',{cache:'no-cache'});if(!res.ok)res=await fetch('/resources.json',{cache:'no-cache'});if(res.ok){let data=await res.json();if(valid(data))library=data;else if(valid(data?.resources)){library=data.resources;if(validTaxonomy(data.taxonomy))tagCategories=data.taxonomy}}}catch{}try{let saved=JSON.parse(localStorage.getItem(key));if($('admin')&&valid(saved))library=saved;else if($('admin')&&valid(saved?.resources)){library=saved.resources;if(validTaxonomy(saved.taxonomy))tagCategories=saved.taxonomy}}catch{}if($('admin'))resetResourceHistory(resourceSnapshot());render()})();
+$('manage').onclick=async()=>{await resourceLibraryLoaded;editList();renderTaxonomyEditor();updateResourceHistory();if(!$('admin').open)$('admin').showModal()};const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);$('save').onclick=()=>{if(!$('name').value.trim()||!$('body').value.trim()){$('status').textContent='Title and content are required.';return}const tags = [...new Map($('resource-tags-edit').value.split(',').map(tag => tag.trim()).filter(Boolean).map(tag => [tag.toLowerCase(), tag])).values()];if(tags.length>12||tags.some(tag=>tag.length>40)){$('status').textContent='Use up to 12 tags of 40 characters each.';return;}const websiteUrl=$('resource-website').value;const websiteLabel=$('resource-website-label').value.trim();let r={tags,...(websiteLabel ? {websiteLabel} : {}),...(websiteUrl ? {websiteUrl} : {}),id:$('edit').value||uid(),title:$('name').value.trim(),role:$('role').value,type:$('type').value,description:$('desc').value,body:$('body').value};library=[...library.filter(x=>x.id!==r.id),r];persist()};$('remove').onclick=()=>{if($('edit').value&&confirm('Delete this resource locally?')){library=library.filter(r=>r.id!==$('edit').value);persist()}};$('upload').onchange=async()=>{for(let f of $('upload').files){let body=await f.text();library.push({id:uid(),title:body.match(/^#\s+(.+)$/m)?.[1]||f.name.replace(/\.md$/i,''),role:'Everyone',type:'Guide',description:'Imported Markdown resource',body})}persist();$('upload').value=''};$('export').onclick=()=>download('resources.json',JSON.stringify(library,null,2),'application/json');$('reset').onclick=()=>{if(confirm('Discard local edits and reload published resources?')){localStorage.removeItem(key);location.reload()}};} $('resource-spanish').onclick = () => {
+  const onlySpanish = selectedTags.size === 1 && selectedTags.has(spanishTag);
+  showOnlyResourceTag(onlySpanish ? null : spanishTag);
+};
+$('resource-tags-clear').onclick=()=>{selectedTags.clear();render()};$('search').oninput=render;const resourceLibraryLoaded=(async()=>{try{let res=await fetch('/api/resources?include=taxonomy',{cache:'no-cache'});if(!res.ok)res=await fetch('/resources.json',{cache:'no-cache'});if(res.ok){let data=await res.json();if(valid(data))library=data;else if(valid(data?.resources)){library=data.resources;if(validTaxonomy(data.taxonomy))tagCategories=data.taxonomy}}}catch{}try{let saved=JSON.parse(localStorage.getItem(key));if($('admin')&&valid(saved))library=saved;else if($('admin')&&valid(saved?.resources)){library=saved.resources;if(validTaxonomy(saved.taxonomy))tagCategories=saved.taxonomy}}catch{}if($('admin'))resetResourceHistory(resourceSnapshot());render()})();
 if($('publish'))$('publish').onclick=async()=>{const token=$('adminToken').value;$('adminToken').value='';if(!token){$('status').textContent='Enter your administrator access key.';return}if(!confirm('Publish this entire library for all visitors?'))return;$('publish').disabled=true;updateResourceHistory();const submitted=resourceSnapshot();try{const res=await fetch('/admin?api=resources',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:submitted});if(!res.ok)throw Error('Publishing failed (HTTP '+res.status+'). Check access key and Cloudflare configuration.');if(submitted===resourceSnapshot()){localStorage.removeItem(key);resetResourceHistory(submitted);$('status').textContent='Published. Changes may take up to a minute to reach all visitors.'}else{$('status').textContent='Published. Newer changes are still in your draft.'}}catch(e){$('status').textContent=e.message}finally{$('publish').disabled=false;updateResourceHistory()}};
