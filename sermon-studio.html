@@ -1,0 +1,39 @@
+<section id="sermon-studio">
+  <div class="wrap">
+    <div class="eyebrow">Sermon resources</div>
+    <h2>Sermon Studio</h2>
+    <p>Turn a Sabbath sermon into resources your church can use throughout the week.</p>
+    <div class="prompt-layout">
+      <form class="prompt-panel" id="studio-form" aria-describedby="studio-privacy">
+        <h2>Add your sermon</h2>
+        <p id="studio-privacy">AdAI keeps this form in your browser. Remove private pastoral details before sharing your prompt with another AI service.</p>
+        <label for="studio-title">Sermon title (optional)</label>
+        <input id="studio-title" name="title" maxlength="160">
+        <label for="studio-scripture">Main Scripture (optional)</label>
+        <input id="studio-scripture" name="scripture" maxlength="160" placeholder="Luke 10:25–37">
+        <label for="studio-source">Manuscript or transcript</label>
+        <textarea id="studio-source" name="source" rows="12" maxlength="80000" required aria-describedby="studio-source-help"></textarea>
+        <p id="studio-source-help">Include timestamps if you want clip suggestions tied to the recording.</p>
+        <fieldset>
+          <legend>What would you like to create?</legend>
+          <label><input type="checkbox" style="width:auto" name="resource" value="study" checked> Sabbath School or small-group guide</label>
+          <label><input type="checkbox" style="width:auto" name="resource" value="devotional" checked> Five-day devotional</label>
+          <label><input type="checkbox" style="width:auto" name="resource" value="social"> Social posts</label>
+          <label><input type="checkbox" style="width:auto" name="resource" value="clips"> Clip suggestions</label>
+        </fieldset>
+        <label for="studio-language">Output language</label>
+        <select id="studio-language" name="language"><option>English</option><option>Spanish</option></select>
+        <button class="btn primary" type="submit">Build prompt</button>
+      </form>
+      <div class="prompt-panel">
+        <h2>Copy into your AI tool</h2>
+        <p>Build the prompt, then paste it into ChatGPT or the AI tool you use. Review the drafts before sharing them with your church.</p>
+        <label for="studio-result">Your prompt</label>
+        <textarea id="studio-result" rows="16" readonly></textarea>
+        <button class="btn" type="button" id="studio-copy" disabled>Copy prompt</button>
+        <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+        <p id="studio-status" role="status"></p>
+      </div>
+    </div>
+  </div>
+</section>
