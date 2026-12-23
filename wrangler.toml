@@ -25,3 +25,6 @@ class_name = "CredentialGuard"
 [[migrations]]
 tag = "adai-credential-guard-v1"
 new_sqlite_classes = ["CredentialGuard"]
+
+[ai]
+binding = "STUDIO_AI"

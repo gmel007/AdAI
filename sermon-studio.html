@@ -6,7 +6,14 @@
     <div class="prompt-layout">
       <form class="prompt-panel" id="studio-form" aria-describedby="studio-privacy">
         <h2>Add your sermon</h2>
-        <p id="studio-privacy">AdAI keeps this form in your browser. Remove private pastoral details before sharing your prompt with another AI service.</p>
+        <p id="studio-privacy">Generating sends your sermon text to Cloudflare Workers AI. Remove private pastoral details first.</p>
+        <p><a href="/admin" target="_blank" rel="noopener">Sign in to AdAI</a> to import captions or generate on this page.</p>
+        <label for="studio-youtube">YouTube sermon link (optional)</label>
+        <input id="studio-youtube" type="text" inputmode="url" placeholder="https://www.youtube.com/watch?v=…">
+        <button class="btn" type="button" id="studio-import">Import my channel’s captions</button>
+        <p>For videos you manage, connect your Google account. For other videos, paste the YouTube transcript or upload a caption file below.</p>
+        <label for="studio-caption-file">Caption file (.srt, .vtt, or .txt)</label>
+        <input id="studio-caption-file" type="file" accept=".srt,.vtt,.txt">
         <label for="studio-title">Sermon title (optional)</label>
         <input id="studio-title" name="title" maxlength="160">
         <label for="studio-scripture">Main Scripture (optional)</label>
@@ -23,14 +30,15 @@
         </fieldset>
         <label for="studio-language">Output language</label>
         <select id="studio-language" name="language"><option>English</option><option>Spanish</option></select>
-        <button class="btn primary" type="submit">Build prompt</button>
+        <button class="btn primary" type="submit" name="action" value="generate">Generate resources</button>
+        <button class="btn" type="submit" name="action" value="prompt">Build prompt to copy</button>
       </form>
       <div class="prompt-panel">
-        <h2>Copy into your AI tool</h2>
-        <p>Build the prompt, then paste it into ChatGPT or the AI tool you use. Review the drafts before sharing them with your church.</p>
-        <label for="studio-result">Your prompt</label>
+        <h2>Your sermon resources</h2>
+        <p>Review the generated drafts and check Scripture references and clip boundaries before sharing. You can also copy a prompt to another AI tool.</p>
+        <label for="studio-result">Generated draft or prompt</label>
         <textarea id="studio-result" rows="16" readonly></textarea>
-        <button class="btn" type="button" id="studio-copy" disabled>Copy prompt</button>
+        <button class="btn" type="button" id="studio-copy" disabled>Copy text</button>
         <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
         <p id="studio-status" role="status"></p>
       </div>

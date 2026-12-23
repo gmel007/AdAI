@@ -2,6 +2,109 @@ const form = document.querySelector("#studio-form");
 const result = document.querySelector("#studio-result");
 const copy = document.querySelector("#studio-copy");
 const status = document.querySelector("#studio-status");
+const sourceField = document.querySelector("#studio-source");
+const importButton = document.querySelector("#studio-import");
+const studioAPI = "/admin?api=sermon-studio";
+let revision = 0;
+
+async function studioRequest(data) {
+  const response = await fetch(studioAPI, data ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  } : {});
+  if (response.redirected || response.status === 401 || response.status === 403 ||
+      !response.headers.get("Content-Type")?.includes("application/json")) {
+    throw new Error("Sign in to AdAI using the link above, then try again.");
+  }
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Sermon Studio could not complete the request.");
+  return payload;
+}
+
+function youtubeId(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return "";
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return "";
+  const parts = url.pathname.split("/");
+  if (url.hostname === "youtu.be") return parts[1];
+  if (!["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)) return "";
+  if (["live", "shorts", "embed"].includes(parts[1])) return parts[2];
+  return url.searchParams.get("v") ?? "";
+}
+
+function googleToken(clientId) {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "https://www.googleapis.com/auth/youtube.force-ssl",
+        callback: response => response.access_token
+          ? resolve(response.access_token)
+          : reject(new Error("Google did not grant access to your YouTube captions.")),
+        error_callback: () => reject(new Error("Google sign-in didn’t open or was closed. Try again.")),
+      });
+      tokenClient.requestAccessToken();
+    };
+    if (globalThis.google?.accounts?.oauth2) {
+      start();
+    } else {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onload = start;
+      script.onerror = () => reject(new Error("Google sign-in could not load."));
+      document.head.append(script);
+    }
+  });
+}
+
+importButton.addEventListener("click", async () => {
+  const videoId = youtubeId(document.querySelector("#studio-youtube").value.trim());
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId ?? "")) {
+    status.textContent = "Paste a valid YouTube sermon link first.";
+    return;
+  }
+  const current = revision;
+  importButton.disabled = true;
+  status.textContent = "Connecting to YouTube…";
+  try {
+    const { clientId } = await studioRequest();
+    if (!clientId) throw new Error("Google sign-in hasn’t been configured for AdAI yet. Paste a transcript or upload a caption file.");
+    const token = await googleToken(clientId);
+    const { transcript } = await studioRequest({ action: "import", token, videoId, language: form.elements.language.value });
+    if (current !== revision) return;
+    sourceField.value = transcript;
+    form.dispatchEvent(new Event("input"));
+    status.textContent = "Captions imported. Select the resources you want, then generate.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    importButton.disabled = false;
+  }
+});
+
+document.querySelector("#studio-caption-file").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const current = ++revision;
+  try {
+    if (file.size > 320000 || !/\.(srt|vtt|txt)$/i.test(file.name)) throw new Error();
+    const transcript = (await file.text()).trim();
+    if (!transcript || transcript.length > sourceField.maxLength) throw new Error();
+    if (current !== revision) return;
+    sourceField.value = transcript;
+    form.dispatchEvent(new Event("input"));
+    status.textContent = "Caption file loaded.";
+  } catch {
+    if (current === revision) status.textContent = "Choose a nonempty SRT, VTT, or TXT file under 80,000 characters.";
+  } finally {
+    event.target.value = "";
+  }
+});
 const resources = {
   study: "Sabbath School or small-group guide: Create a 35-minute guide with an opening question, a passage to read aloud, observation and interpretation questions, an application discussion, and a closing prayer prompt.",
   devotional: "Five-day devotional: For each day give a theme, a Scripture reference, a short reflection, a prayer prompt, and one action. Connect all five days to the sermon's central biblical idea.",
@@ -9,7 +112,7 @@ const resources = {
   clips: "Clip suggestions: Find up to three self-contained excerpts suited to short video. Give the first and last spoken phrases, a title, and a reason each excerpt works. Use only timestamps provided by the source. If none are available, give the boundary phrases for the editor to locate.",
 };
 
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
   const data = new FormData(form);
   const source = data.get("source").trim();
@@ -23,7 +126,8 @@ form.addEventListener("submit", event => {
   }
   const title = data.get("title").trim();
   const scripture = data.get("scripture").trim();
-  result.value = [
+  const current = ++revision;
+  const prompt = [
     "Create the selected ministry resources for a Seventh-day Adventist congregation from the sermon source at the end of this prompt. Write the resources in " + data.get("language") + ".",
     title && "Sermon title: " + title,
     scripture && "Main Scripture: " + scripture,
@@ -31,11 +135,34 @@ form.addEventListener("submit", event => {
     ...selected.map(key => resources[key]),
     "Sermon source begins below.\n" + source,
   ].filter(Boolean).join("\n\n");
-  copy.disabled = false;
-  status.textContent = "Your prompt is ready to copy.";
+  if (event.submitter?.value === "prompt") {
+    result.value = prompt;
+    copy.disabled = false;
+    status.textContent = "Your prompt is ready to copy.";
+    return;
+  }
+  if (new TextEncoder().encode(JSON.stringify({ action: "generate", prompt })).length > 88000 || prompt.length > 50000) {
+    status.textContent = "Use a shorter excerpt for on-page generation, or build a prompt to copy.";
+    return;
+  }
+  const generate = form.querySelector('[value="generate"]');
+  generate.disabled = true;
+  status.textContent = "Generating your sermon resources…";
+  try {
+    const { draft } = await studioRequest({ action: "generate", prompt });
+    if (current !== revision) return;
+    result.value = draft;
+    copy.disabled = false;
+    status.textContent = "Your draft is ready to review.";
+  } catch (error) {
+    if (current === revision) status.textContent = error.message;
+  } finally {
+    generate.disabled = false;
+  }
 });
 
 form.addEventListener("input", () => {
+  revision++;
   if (!result.value) return;
   result.value = "";
   copy.disabled = true;
@@ -45,7 +172,7 @@ form.addEventListener("input", () => {
 copy.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(result.value);
-    status.textContent = "Prompt copied.";
+    status.textContent = "Text copied.";
   } catch {
     result.focus();
     result.select();

@@ -5,6 +5,7 @@ import { siteDesign } from "./site-design-api.js";
 import { sermonVault } from "./sermon-vault-api.js";
 import { learning } from "./learning-api.js";
 import { normalizePromptCatalog } from "./prompt-catalog.js";
+import { sermonStudio } from "./sermon-studio-api.js";
 import { hasAdminAccess } from "./admin-access.js";
 import { adminPage, adminVault } from "./admin-pages.generated.js";
 
@@ -26,6 +27,7 @@ export default {
     if (url.pathname === "/admin") {
       if (!await hasAdminAccess(request)) return denied();
       const api = url.searchParams.get("api");
+      if (api === "sermon-studio") return sermonStudio(request, env);
       if (api !== null) {
         const handler = endpoints.get(api);
         return handler ? handler(request, env) : new Response("Not found", { status: 404 });
