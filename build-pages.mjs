@@ -6,6 +6,7 @@ const routes = {
   start: ["/start-here", "Start Here"],
   "prompt-builder": ["/prompt-builder", "Prompt Builder"],
   learning: ["/learning", "What I’m Learning"],
+  "board-toolkit-es": ["/recursos-junta-de-iglesia", "Recursos para la junta de iglesia"],
   "board-toolkit": ["/church-board-toolkit", "Church Board Toolkit"],
   "church-tech": ["/church-technology", "Church Technology"],
   "compare-ai": ["/compare-ai", "Compare AI Tools"],
@@ -92,7 +93,13 @@ function renderPage(page, title, body) {
       nav.replace(new RegExp('href="' + current + '"|href="#' + page + '"'), 'href="' + current + '" aria-current="page"'));
   }
   if (page === "library") html = html.replace('id="library">', 'id="library"><span id="count" hidden></span>');
-  return accessibility(html);
+  html = accessibility(html);
+  if (page === "board-toolkit-es") {
+    html = html.replace('<html lang="en">', '<html lang="es">')
+      .replace("<header>", '<header lang="en">').replace("<footer>", '<footer lang="en">')
+      .replace(">Skip to content</a>", ">Ir al contenido</a>");
+  }
+  return html;
 }
 
 const legacy = Object.fromEntries([...destinations].filter(([, [page]]) => !["start", "ethics"].includes(page)).map(([id, [, url]]) => [id, url]));
