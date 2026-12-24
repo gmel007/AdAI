@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const source = readFileSync("index.html", "utf8")
   .replace('<a href="#prompt-builder">Prompt Builder</a>', '<a href="#prompt-builder">Prompt Builder</a><a href="#sermon-studio">Sermon Studio</a>')
   .replace("</main>", () => readFileSync("sermon-studio.html", "utf8") + "</main>")
-  .replace("</body>", '<script src="/sermon-studio.js"></script></body>');
+  .replace("</body>", '<script src="/sermon-studio.js?v=vault1"></script></body>');
 const routes = {
   "sermon-studio": ["/sermon-studio", "Sermon Studio"],
   library: ["/resources", "Resources"],

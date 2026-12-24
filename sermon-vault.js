@@ -71,6 +71,12 @@ function entryRow(item) {
   const kind = item.kind === "link" ? "Link" : fileSize(item.bytes);
   metadata.textContent = [kind, item.uploader ? "Posted by " + item.uploader : "Uploader unavailable", when].join(" · ");
   details.append(title, metadata);
+  if (item.parentId) {
+    const relation = document.createElement("div");
+    relation.className = "sermon-meta";
+    relation.textContent = "Resources for " + (items.get(item.parentId)?.name || "an original sermon");
+    details.append(relation);
+  }
   if (item.scripture) {
     const reference = document.createElement("div");
     reference.textContent = item.scripture;
@@ -199,7 +205,7 @@ function renderEntries(updateOptions = true) {
     (!bookFilter.value || scriptureBooks(item.scripture).some(book => searchKey(book) === bookFilter.value)));
   const groups = new Map();
   for (const item of visible) {
-    const author = sermonAuthor(item);
+    const author = sermonAuthor(items.get(item.parentId) || item);
     const key = searchKey(author);
     if (!groups.has(key)) groups.set(key, { author, entries: [] });
     groups.get(key).entries.push(item);
@@ -211,7 +217,27 @@ function renderEntries(updateOptions = true) {
     const list = document.createElement("ul");
     heading.textContent = group.author;
     group.entries.sort((a, b) => (b.uploadedAt ?? "").localeCompare(a.uploadedAt ?? "") || a.name.localeCompare(b.name));
-    list.append(...group.entries.map(entryRow));
+    const children = new Map();
+    const ids = new Set(group.entries.map(item => item.id));
+    for (const item of group.entries) {
+      if (!ids.has(item.parentId)) continue;
+      if (!children.has(item.parentId)) children.set(item.parentId, []);
+      children.get(item.parentId).push(item);
+    }
+    for (const item of group.entries) {
+      if (ids.has(item.parentId)) continue;
+      const row = entryRow(item);
+      const attachments = children.get(item.id);
+      if (attachments?.length) {
+        const nested = document.createElement("ul");
+        nested.setAttribute("aria-label", "Resources for " + item.name);
+        nested.style.gridColumn = "1 / -1";
+        nested.style.width = "100%";
+        nested.append(...attachments.map(entryRow));
+        row.append(nested);
+      }
+      list.append(row);
+    }
     section.append(heading, list);
     return section;
   });

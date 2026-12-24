@@ -68,8 +68,8 @@ export async function sermonVault(request, env) {
 }
 
 function publicEntry(id, metadata) {
-  const { name, filename, bytes, author, uploader, uploadedAt, scripture, tags = [], kind = "file" } = metadata;
-  return { id, name, filename, bytes, author, uploader, uploadedAt, scripture, tags, kind };
+  const { name, filename, bytes, author, uploader, uploadedAt, scripture, tags = [], kind = "file", parentId } = metadata;
+  return { id, name, filename, bytes, author, uploader, uploadedAt, scripture, tags, kind, parentId };
 }
 
 function validLink(value) {
@@ -83,18 +83,31 @@ function validLink(value) {
 }
 
 async function addEntry(request, storage, url) {
-  const author = url.searchParams.get("author")?.trim();
+  const parentId = url.searchParams.get("parentId");
+  let parent;
+  if (parentId !== null) {
+    if (!/^[0-9a-f-]{36}$/.test(parentId) || url.searchParams.get("kind") !== "file") {
+      return reply({ error: "Choose an original sermon for this file." }, 400);
+    }
+    const original = await storage.getWithMetadata(prefix + parentId, "stream");
+    if (original.value) await original.value.cancel();
+    parent = original.metadata;
+    if (!original.value || !parent?.name || parent.parentId) {
+      return reply({ error: "The original sermon is no longer available." }, 404);
+    }
+  }
+  const author = parent ? parent.author || "Unknown author" : url.searchParams.get("author")?.trim();
   const uploader = url.searchParams.get("uploader")?.trim();
   const name = url.searchParams.get("name")?.trim();
   const kind = url.searchParams.get("kind") ?? "file";
   if (!author || !uploader || author.length > 100 || uploader.length > 100 || !name || name.length > 175) {
     return reply({ error: "Enter a title, author, and uploader within the field limits." }, 400);
   }
-  const scripture = url.searchParams.get("scripture")?.trim();
+  const scripture = parent ? parent.scripture : url.searchParams.get("scripture")?.trim();
   if (scripture && scripture.length > 160) return reply({ error: "Use 160 characters or fewer for Scripture references." }, 400);
   const tags = readTags(url);
   if (!tags) return reply({ error: "Use up to eight tags of 32 characters each." }, 400);
-  const metadata = { name, author, uploader, uploadedAt: new Date().toISOString(), kind, tags, ...(scripture ? { scripture } : {}) };
+  const metadata = { name, author, uploader, uploadedAt: new Date().toISOString(), kind, tags, ...(scripture ? { scripture } : {}), ...(parentId ? { parentId } : {}) };
   if (new TextEncoder().encode(JSON.stringify(metadata)).length > maxMetadataBytes) {
     return reply({ error: "Shorten the title, author, uploader name, tags, or Scripture references." }, 400);
   }

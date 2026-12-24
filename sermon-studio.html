@@ -40,6 +40,17 @@
         <textarea id="studio-result" rows="16" readonly></textarea>
         <button class="btn" type="button" id="studio-copy" disabled>Copy text</button>
         <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+        <button class="btn" type="button" id="studio-vault-open" disabled>Save to Sermon Vault</button>
+        <form id="studio-vault" hidden>
+          <p>Save the draft as one text file under an existing sermon. Anyone with Vault access can download it.</p>
+          <label for="studio-vault-key">Vault administrator key</label>
+          <input id="studio-vault-key" type="password" autocomplete="off">
+          <button class="btn" type="button" id="studio-vault-load">Load Vault sermons</button>
+          <label for="studio-vault-parent">Original sermon</label>
+          <select id="studio-vault-parent" required disabled><option value="">Choose a sermon</option></select>
+          <button class="btn primary" type="submit" id="studio-vault-save" disabled>Save draft under selected sermon</button>
+          <button class="btn" type="button" id="studio-vault-close">Cancel</button>
+        </form>
         <p id="studio-status" role="status"></p>
       </div>
     </div>

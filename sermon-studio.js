@@ -6,6 +6,114 @@ const sourceField = document.querySelector("#studio-source");
 const importButton = document.querySelector("#studio-import");
 const studioAPI = "/admin?api=sermon-studio";
 let revision = 0;
+const vaultForm = document.querySelector("#studio-vault");
+const vaultOpen = document.querySelector("#studio-vault-open");
+const vaultKey = document.querySelector("#studio-vault-key");
+const vaultLoad = document.querySelector("#studio-vault-load");
+const vaultParent = document.querySelector("#studio-vault-parent");
+const vaultSave = document.querySelector("#studio-vault-save");
+let vaultSession = 0;
+
+function resetVault() {
+  vaultSession++;
+  vaultForm.hidden = true;
+  vaultKey.value = "";
+  vaultParent.length = 1;
+  vaultParent.disabled = true;
+  vaultSave.disabled = true;
+}
+
+async function vaultRequest(key, params, options = {}) {
+  const url = new URL("/admin?api=sermons", location.origin);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  const response = await fetch(url, {
+    method: "POST",
+    ...options,
+    headers: { Authorization: "Bearer " + key },
+  });
+  const content = response.headers.get("Content-Type");
+  if (response.redirected || !content?.includes("application/json")) {
+    throw new Error("Sign in to AdAI and try again.");
+  }
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "The Vault request failed.");
+  return payload;
+}
+
+vaultOpen.onclick = () => {
+  vaultForm.hidden = false;
+  vaultKey.focus();
+};
+document.querySelector("#studio-vault-close").onclick = resetVault;
+vaultKey.oninput = () => {
+  vaultSession++;
+  vaultParent.length = 1;
+  vaultParent.disabled = true;
+  vaultSave.disabled = true;
+};
+vaultParent.onchange = () => { vaultSave.disabled = !vaultParent.value; };
+
+vaultLoad.onclick = async () => {
+  const key = vaultKey.value.trim();
+  if (!key) {
+    status.textContent = "Enter your Vault administrator key.";
+    return;
+  }
+  const current = ++vaultSession;
+  vaultLoad.disabled = true;
+  vaultSave.disabled = true;
+  vaultParent.disabled = true;
+  vaultParent.length = 1;
+  status.textContent = "Loading Vault sermons…";
+  try {
+    const sermons = [];
+    let cursor;
+    do {
+      const page = await vaultRequest(key, cursor ? { cursor } : {});
+      if (current !== vaultSession) return;
+      if (!page.canUpload) throw new Error("Use the Vault administrator key to save drafts.");
+      sermons.push(...page.items.filter(item => !item.parentId));
+      cursor = page.cursor;
+    } while (cursor);
+    sermons.sort((a, b) => a.name.localeCompare(b.name));
+    for (const item of sermons) {
+      vaultParent.add(new Option(item.name + (item.author ? " · " + item.author : ""), item.id));
+    }
+    const title = form.elements.title.value.trim().toLowerCase();
+    const match = sermons.filter(item => item.name.toLowerCase() === title);
+    if (match.length === 1) vaultParent.value = match[0].id;
+    vaultParent.disabled = !sermons.length;
+    vaultSave.disabled = !vaultParent.value;
+    status.textContent = sermons.length ? "Confirm which sermon should receive the draft." : "Add the original sermon to the Vault first.";
+  } catch (error) {
+    if (current === vaultSession) status.textContent = error.message;
+  } finally {
+    vaultLoad.disabled = false;
+  }
+};
+
+vaultForm.onsubmit = async event => {
+  event.preventDefault();
+  if (vaultOpen.disabled || !vaultParent.value || !result.value) return;
+  const current = vaultSession;
+  vaultSave.disabled = true;
+  status.textContent = "Saving the draft to the Vault…";
+  try {
+    await vaultRequest(vaultKey.value.trim(), {
+      parentId: vaultParent.value, kind: "file", name: "Sermon Studio resources",
+      uploader: "Sermon Studio", filename: "sermon-studio-resources.txt", tags: "Sermon Studio",
+    }, { method: "PUT", body: result.value });
+    if (current !== vaultSession) return;
+    resetVault();
+    vaultOpen.disabled = true;
+    status.textContent = "Draft saved under the selected sermon in the Sermon Vault.";
+  } catch (error) {
+    if (current === vaultSession) {
+      vaultSave.disabled = false;
+      status.textContent = error.message;
+    }
+  }
+};
 
 async function studioRequest(data) {
   const response = await fetch(studioAPI, data ? {
@@ -117,6 +225,8 @@ form.addEventListener("submit", async event => {
   const data = new FormData(form);
   const source = data.get("source").trim();
   const selected = data.getAll("resource");
+  resetVault();
+  vaultOpen.disabled = true;
   result.value = "";
   copy.disabled = true;
   if (!source || !selected.length) {
@@ -152,6 +262,7 @@ form.addEventListener("submit", async event => {
     const { draft } = await studioRequest({ action: "generate", prompt });
     if (current !== revision) return;
     result.value = draft;
+    vaultOpen.disabled = false;
     copy.disabled = false;
     status.textContent = "Your draft is ready to review.";
   } catch (error) {
@@ -163,6 +274,8 @@ form.addEventListener("submit", async event => {
 
 form.addEventListener("input", () => {
   revision++;
+  resetVault();
+  vaultOpen.disabled = true;
   if (!result.value) return;
   result.value = "";
   copy.disabled = true;
