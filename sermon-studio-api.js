@@ -21,6 +21,33 @@ async function readBody(request) {
   }
 }
 
+function compactCaptions(vtt) {
+  const entries = [];
+  let previous = [];
+  for (const cue of vtt.replaceAll("\r", "").split(/\n{2,}/)) {
+    const lines = cue.split("\n");
+    const timing = lines.findIndex(line => /^[\d:.]+ --> [\d:.]+/.test(line));
+    if (timing < 0) continue;
+    const [start, , end] = lines[timing].split(/\s+/);
+    const text = lines.slice(timing + 1).join(" ").replace(/<[^>]*>/g, "").trim();
+    if (!text) continue;
+    const words = text.split(/\s+/);
+    let overlap = Math.min(previous.length, words.length);
+    while (overlap && previous.slice(-overlap).join(" ") !== words.slice(0, overlap).join(" ")) overlap--;
+    const speech = words.slice(overlap).join(" ");
+    previous = words;
+    if (!speech) continue;
+    const last = entries.at(-1);
+    if (last && last.speech.length + speech.length < 220) {
+      last.speech += " " + speech;
+      last.end = end;
+    } else {
+      entries.push({ start, end, speech });
+    }
+  }
+  return entries.map(({ start, end, speech }) => start + " --> " + end + "\n" + speech).join("\n\n");
+}
+
 async function importCaptions(data) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(data.videoId ?? "") ||
       typeof data.token !== "string" || !/^[A-Za-z0-9._~-]{20,2048}$/.test(data.token)) {
@@ -44,9 +71,11 @@ async function importCaptions(data) {
     const file = await fetch(captionsURL + "/" + encodeURIComponent(track.id) + "?tfmt=vtt",
       { ...options, signal: AbortSignal.timeout(15000) }).catch(() => null);
     if (file?.ok) {
-      const transcript = await file.text();
+      const vtt = await file.text();
+      if (!vtt.trimStart().startsWith("WEBVTT")) continue;
+      const transcript = compactCaptions(vtt);
       if (transcript.length > 80000) return reply({ error: "These captions are long. Paste the sermon portion you want to use." }, 422);
-      if (transcript.trimStart().startsWith("WEBVTT")) return reply({ transcript });
+      if (transcript) return reply({ transcript });
     }
   }
   return reply({ error: "YouTube did not provide a downloadable caption track. Paste a transcript or upload a caption file." }, 422);
