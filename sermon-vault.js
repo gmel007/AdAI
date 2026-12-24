@@ -231,7 +231,8 @@ function renderEntries(updateOptions = true) {
       if (attachments?.length) {
         const nested = document.createElement("ul");
         nested.setAttribute("aria-label", "Resources for " + item.name);
-        nested.style.gridColumn = "1 / -1";
+        row.style.flexWrap = "wrap";
+        nested.style.flexBasis = "100%";
         nested.style.width = "100%";
         nested.append(...attachments.map(entryRow));
         row.append(nested);
