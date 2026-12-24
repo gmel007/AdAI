@@ -1,6 +1,6 @@
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const reply = (data, status = 200) => Response.json(data, { status, headers });
-const captionsURL = "https://www.googleapis.com/youtube/v3/captions";
+const captionsURL = "https://youtube.googleapis.com/youtube/v3/captions";
 const maxBody = 88000;
 
 async function readBody(request) {
@@ -28,22 +28,25 @@ async function importCaptions(data) {
   }
   const options = {
     headers: { Authorization: "Bearer " + data.token },
-    redirect: "error",
-    signal: AbortSignal.timeout(15000),
+    redirect: "manual",
   };
-  const list = await fetch(captionsURL + "?part=snippet&videoId=" + data.videoId, options);
+  const list = await fetch(captionsURL + "?part=snippet&videoId=" + data.videoId,
+    { ...options, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!list) return reply({ error: "AdAI could not reach YouTube to list captions. Try again shortly." }, 502);
   if (!list.ok) return reply({ error: "YouTube couldn’t list captions. Check your channel permissions, or paste a transcript." }, 422);
-  const { items = [] } = await list.json();
-  const tracks = items.filter(item => item.id && !item.snippet?.isDraft);
+  const payload = await list.json().catch(() => null);
+  if (!payload) return reply({ error: "YouTube did not return a valid caption list." }, 502);
+  const tracks = (Array.isArray(payload.items) ? payload.items : []).filter(item => item.id && !item.snippet?.isDraft);
   const language = data.language === "Spanish" ? "es" : "en";
   tracks.sort((a, b) => Number(b.snippet?.language?.split("-")[0] === language) -
     Number(a.snippet?.language?.split("-")[0] === language));
   for (const track of tracks.slice(0, 3)) {
-    const file = await fetch(captionsURL + "/" + encodeURIComponent(track.id) + "?tfmt=vtt", options);
-    if (file.ok) {
+    const file = await fetch(captionsURL + "/" + encodeURIComponent(track.id) + "?tfmt=vtt",
+      { ...options, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (file?.ok) {
       const transcript = await file.text();
       if (transcript.length > 80000) return reply({ error: "These captions are long. Paste the sermon portion you want to use." }, 422);
-      if (transcript.trim()) return reply({ transcript });
+      if (transcript.trimStart().startsWith("WEBVTT")) return reply({ transcript });
     }
   }
   return reply({ error: "YouTube did not provide a downloadable caption track. Paste a transcript or upload a caption file." }, 422);
