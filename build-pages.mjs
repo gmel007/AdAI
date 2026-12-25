@@ -10,6 +10,7 @@ const routes = {
   start: ["/start-here", "Start Here"],
   "prompt-builder": ["/prompt-builder", "Prompt Builder"],
   learning: ["/learning", "What I’m Learning"],
+  comunicaciones: ["/comunicaciones-para-iglesias", "Comunicaciones para la iglesia local"],
   "board-toolkit-es": ["/recursos-junta-de-iglesia", "Recursos para la junta de iglesia"],
   "board-toolkit": ["/church-board-toolkit", "Church Board Toolkit"],
   "church-tech": ["/church-technology", "Church Technology"],
@@ -99,7 +100,7 @@ function renderPage(page, title, body) {
   }
   if (page === "library") html = html.replace('id="library">', 'id="library"><span id="count" hidden></span>');
   html = accessibility(html);
-  if (page === "board-toolkit-es") {
+  if (["board-toolkit-es", "comunicaciones"].includes(page)) {
     html = html.replace('<html lang="en">', '<html lang="es">')
       .replace("<header>", '<header lang="en">').replace("<footer>", '<footer lang="en">')
       .replace(">Skip to content</a>", ">Ir al contenido</a>");
