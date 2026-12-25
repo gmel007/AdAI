@@ -10,6 +10,7 @@ const routes = {
   start: ["/start-here", "Start Here"],
   "prompt-builder": ["/prompt-builder", "Prompt Builder"],
   learning: ["/learning", "What I’m Learning"],
+  "church-communications": ["/church-communications", "Local Church Communications"],
   comunicaciones: ["/comunicaciones-para-iglesias", "Comunicaciones para la iglesia local"],
   "board-toolkit-es": ["/recursos-junta-de-iglesia", "Recursos para la junta de iglesia"],
   "board-toolkit": ["/church-board-toolkit", "Church Board Toolkit"],
