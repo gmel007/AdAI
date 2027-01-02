@@ -705,11 +705,14 @@ function renderResourceGroups(matches, categories) {
   const sections = [];
   for (const [key, rows] of groups) {
     if (!rows.length) continue;
-    const group = el("div", undefined, "library-result-group");
+    const group = el("details", undefined, "library-result-group");
+    group.open = true;
     const heading = key ? filterLabel(categories.get(key)) : libraryText("Other resources", "Otros recursos");
     const list = el("ul", undefined, "library-results");
     list.append(...rows);
-    group.append(el("h2", heading), list);
+    const summary = el("summary");
+    summary.append(el("h2", heading));
+    group.append(summary, list);
     sections.push(group);
   }
   $("results").replaceChildren(...sections);
