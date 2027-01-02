@@ -711,7 +711,9 @@ function renderResourceGroups(matches, categories) {
     const list = el("ul", undefined, "library-results");
     list.append(...rows);
     const summary = el("summary");
-    summary.append(el("h2", heading));
+    const title = el("h2", heading);
+    title.append(" ", el("span", String(rows.length), "library-category-count"));
+    summary.append(title);
     group.append(summary, list);
     sections.push(group);
   }
