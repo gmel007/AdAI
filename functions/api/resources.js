@@ -30,11 +30,12 @@ if(request.method==='GET'){
   if(published!==null){
     const library = refreshStarterPrompts(Array.isArray(published) ? published : published.resources);
     const resources = await env.RESOURCES.get('launch-prompts-reviewed')===null ? addLaunchPrompts(library) : library;
-    return reply(withTaxonomy ? {resources,taxonomy:published.taxonomy ?? null} : resources);
+    const current = await includeLiveVoice(resources, env.RESOURCES);
+    return reply(withTaxonomy ? {resources:current,taxonomy:published.taxonomy ?? null} : current);
   }
   const data = await env.RESOURCES.get('library','json');
   if(data===null)return reply({error:'Not initialized'},404);
-  const resources = addLaunchPrompts(addNewStarterPrompts(refreshStarterPrompts(data)));
+  const resources = await includeLiveVoice(addLaunchPrompts(addNewStarterPrompts(refreshStarterPrompts(data))), env.RESOURCES);
   return reply(withTaxonomy ? {resources,taxonomy:null} : resources);
 }
 if(request.method!=='PUT')return reply({error:'Method not allowed'},405);
@@ -54,6 +55,7 @@ if (Array.isArray(data)) {
 }
 await env.RESOURCES.put('library:v2', JSON.stringify(taxonomy ? {resources,taxonomy} : resources));
 await env.RESOURCES.put('launch-prompts-reviewed','1');
+await env.RESOURCES.put('livevoice-resource-reviewed','1');
 return reply({ok:true,count:resources.length})}catch{return reply({error:'Service unavailable'},503)}}
 const previousPrompts = [
   {
@@ -145,4 +147,11 @@ const launchPromptIds = new Set(["adai-youth-pathfinder", "adai-es-sermon", "ada
 function addLaunchPrompts(library) {
   const ids = new Set(library.map(item => item.id));
   return library.concat(starterResources.filter(item => launchPromptIds.has(item.id) && !ids.has(item.id)).slice(0, Math.max(0, 2000 - library.length)));
+}
+
+async function includeLiveVoice(resources, storage) {
+  if (resources.length >= 2000 || await storage.get("livevoice-resource-reviewed") !== null) return resources;
+  const starter = starterResources.find(item => item.id === "adai-livevoice-church-interpretation");
+  const exists = resources.some(item => item.id === starter.id || /^(?:https?:\/\/)?(?:www\.)?livevoice\.io(?:\/|$)/i.test(item.websiteUrl ?? ""));
+  return exists ? resources : [...resources, starter];
 }

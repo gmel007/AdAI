@@ -142,5 +142,20 @@
     "type": "Prompt",
     "description": "En español. Una lección participativa con materiales sencillos.",
     "body": "Diseña una lección participativa sobre [pasaje] para Conquistadores de [edades] en [minutos]. Incluye una actividad inicial, lectura bíblica, tres preguntas abiertas, una actividad práctica con materiales sencillos y una aplicación para esta semana. Indica cuánto dura cada parte, qué versículos respaldan la enseñanza y qué debo verificar. Usa ejemplos ficticios y evita datos personales de menores."
+  },
+  {
+    "id": "adai-livevoice-church-interpretation",
+    "title": "LiveVoice for church service interpretation",
+    "role": "Church leaders",
+    "type": "Guide",
+    "description": "Let worshippers hear a live interpreter in their preferred language on a phone with earbuds.",
+    "body": "# Live interpretation during worship\nA volunteer interpreter can listen to the service through a soundboard feed or livestream and speak into LiveVoice from a quiet room. Worshippers open the church’s listening link, choose their language, and listen on their phones with earbuds while the service continues in the sanctuary.\n\n## Try it at your church\n- Assign an interpreter and set up a listening channel for each language you offer.\n- Give the interpreter a clear feed of the service and a headset microphone in a quiet room.\n- Share the listening link at the entrance and test it from the pews before worship. Keep a few spare earbuds handy.",
+    "websiteUrl": "https://livevoice.io/en",
+    "websiteLabel": "Visit LiveVoice",
+    "tags": [
+      "Church Technology",
+      "Accessibility",
+      "Live Interpretation"
+    ]
   }
 ]
