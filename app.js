@@ -422,27 +422,35 @@ function resourceWebsite(resource) {
   return { url, label: resource.websiteLabel?.trim() || filterLabel(defaultWebsiteLabel(resource.id, url)) };
 }
 
-function resourceCardActions(resource) {
-  const actions = el("div", undefined, "actions");
-  const details = el("button", libraryText("Open resource", "Abrir recurso"));
-  details.type = "button";
-  details.onclick = () => read(resource);
-  actions.append(details);
+function resourceRow(resource) {
+  const row = el("li", undefined, "library-row");
+  const label = el("div");
+  const heading = el("h3");
+  const title = el("button", resource.title, "library-title");
+  title.type = "button";
+  title.onclick = () => read(resource);
+  heading.append(title);
+  label.append(heading, el("small", filterLabel(resource.type) + " · " + filterLabel(resource.role)));
+  row.append(label);
   const website = resourceWebsite(resource);
   if (website) {
     const { url, label } = website;
-    const link = el("a", label, "btn");
+    const link = el("a", label, "library-visit");
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener";
     link.setAttribute("aria-label", libraryText(label + " for " + resource.title + " (opens in a new tab)", label + " — " + resource.title + " (se abre en una pestaña nueva)"));
-    actions.append(link);
+    row.append(link);
   }
-  return actions;
+  return row;
 }
 
 const spanishTag = tagKey("Spanish");
 let libraryInSpanish = false;
+const pageSize = 16;
+let visibleResources = [];
+const searchable = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 const spanishLabels = new Map(Object.entries({
   "All roles": "Todos los públicos",
   "Everyone": "Todos",
@@ -535,6 +543,7 @@ function updateLibraryLanguage() {
 
 
 function showOnlyResourceTag(key) {
+  browseCategory = "";
   selectedTags.clear();
   if (key) selectedTags.add(key);
   role = "All roles";
@@ -640,7 +649,92 @@ function renderTagFilter() {
   $("resource-spanish").setAttribute("aria-pressed", String(libraryInSpanish));
 }
 
-const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}function filters(id,values,selected,change){$(id).replaceChildren(...values.map(v=>{let b=el('button',filterLabel(v),v===selected?'active':'');b.onclick=()=>{change(v);render()};return b}))}function render(){updateLibraryLanguage();renderTagFilter();filters('roles',['All roles',...roles],role,v=>role=v);filters('types',['All types',...types],type,v=>type=v);$('count').textContent=library.length;let q=$('search').value.toLowerCase();let found=library.filter(r=>(role==='All roles'||r.role===role||r.role==='Everyone')&&(type==='All types'||r.type===type)&&matchesSelectedTags(r)&&[r.title,r.description,r.body,...tagsFor(r)].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...found.map(r=>{let c=el('div',undefined,'tile');c.append(el('span',filterLabel(r.type)+' · '+filterLabel(r.role),'tag'),el('h3',r.title),el('p',r.description),tagSummary(r),resourceCardActions(r));return c}));if(!found.length)$('results').append(el('p',libraryText("No matching resources. Try another search.", "No hay resultados. Prueba otra búsqueda.")))}function resourceDetails(resource) {
+const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}
+let browseCategory = "";
+
+function setLibraryChoices(id, label, choices, selected) {
+  const select = $(id);
+  select.setAttribute("aria-label", label);
+  select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
+  select.value = selected;
+}
+
+function showResourceRows(start = 0) {
+  const results = $("results");
+  if (!start) results.replaceChildren();
+  const rows = visibleResources.slice(start, start + pageSize).map(resourceRow);
+  results.append(...rows);
+  const shown = results.children.length;
+  const total = visibleResources.length;
+  const more = $("resource-more");
+  more.hidden = shown === total;
+  more.textContent = libraryText("Show more", "Mostrar más");
+  $("resource-result-count").textContent = total
+    ? libraryText(`Showing ${shown} of ${total} resources`, `Mostrando ${shown} de ${total} recursos`)
+    : libraryText("No matching resources. Try another search or clear the filters.", "No se encontraron recursos. Prueba otra búsqueda o borra los filtros.");
+  if (start) rows[0]?.querySelector("button").focus();
+}
+
+function render() {
+  updateLibraryLanguage();
+  renderTagFilter();
+  $("count").textContent = library.length;
+
+  const terms = searchable($("search").value).trim().split(/\s+/).filter(Boolean);
+  const categoryCounts = new Map();
+  const matches = [];
+  for (const resource of library) {
+    if (role !== "All roles" && resource.role !== role && resource.role !== "Everyone") continue;
+    if (type !== "All types" && resource.type !== type) continue;
+    if (!matchesSelectedTags(resource)) continue;
+    const title = searchable(resource.title);
+    const summary = searchable([resource.description, ...tagsFor(resource), ...tagsFor(resource).map(filterLabel)].join(" "));
+    const body = terms.length ? searchable(resource.body) : "";
+    let score = 0;
+    for (const term of terms) {
+      score += title.includes(term) ? 6 : summary.includes(term) ? 3 : body.includes(term) ? 1 : -Infinity;
+    }
+    if (score < 0) continue;
+    const keys = resourceFilterKeys(resource);
+    for (const key of keys) {
+      categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+    }
+    matches.push({ resource, keys, score });
+  }
+
+  if (!tagCategories.some(([category]) => categoryKey(category) === browseCategory)) browseCategory = "";
+  setLibraryChoices("resource-category", libraryText("Category", "Categoría"), [
+    ["", libraryText("All categories", "Todas las categorías")],
+    ...tagCategories.map(([category]) => {
+      const key = categoryKey(category);
+      return [key, filterLabel(category) + " (" + (categoryCounts.get(key) || 0) + ")"];
+    }),
+  ], browseCategory);
+  setLibraryChoices("roles", libraryText("Audience", "Público"), ["All roles", ...roles].map(v => [v, filterLabel(v)]), role);
+  setLibraryChoices("types", libraryText("Resource type", "Tipo de recurso"), ["All types", ...types].map(v => [v, filterLabel(v)]), type);
+
+  const reset = $("resource-reset");
+  reset.hidden = !(browseCategory || role !== "All roles" || type !== "All types" || terms.length ||
+    [...selectedTags].some(key => !libraryInSpanish || key !== spanishTag) || (libraryInSpanish && !selectedTags.has(spanishTag)));
+  reset.textContent = libraryText("Clear filters", "Borrar filtros");
+  const locale = libraryText("en", "es");
+  visibleResources = matches
+    .filter(({ keys }) => !browseCategory || keys.has(browseCategory))
+    .sort((a, b) => b.score - a.score || a.resource.title.localeCompare(b.resource.title, locale))
+    .map(({ resource }) => resource);
+  showResourceRows();
+}
+
+$("resource-category").onchange = event => { browseCategory = event.target.value; render(); };
+$("roles").onchange = event => { role = event.target.value; render(); };
+$("types").onchange = event => { type = event.target.value; render(); };
+$("resource-reset").onclick = () => {
+  showOnlyResourceTag(libraryInSpanish ? spanishTag : null);
+  $("search").focus();
+};
+$("resource-more").onclick = () => showResourceRows($("results").children.length);
+
+function resourceDetails(resource) {
   const website = resourceWebsite(resource);
   const content = window.AdAIBlocks.render(resource.body, resource.title, website, libraryText("en", "es"));
   if (content.querySelector("a")) content.append(el("p", libraryText("Links open in a new tab.", "Los enlaces se abren en una pestaña nueva."), "privacy-note"));
@@ -657,7 +751,7 @@ function read(resource) {
   title.id = "resource-reader-title";
   $("reading").replaceChildren(
     el("span", filterLabel(resource.role) + " · " + filterLabel(resource.type), "tag"),
-    title, resourceDetails(resource), tagSummary(resource)
+    title, ...(resource.description ? [el("p", resource.description)] : []), resourceDetails(resource), tagSummary(resource)
   );
   $("readstatus").textContent = "";
   reader.showModal();
