@@ -447,8 +447,6 @@ function resourceRow(resource) {
 
 const spanishTag = tagKey("Spanish");
 let libraryInSpanish = false;
-const pageSize = 16;
-let visibleResources = [];
 const searchable = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const spanishLabels = new Map(Object.entries({
@@ -659,20 +657,30 @@ function setLibraryChoices(id, label, choices, selected) {
   select.value = selected;
 }
 
-function showResourceRows(start = 0) {
-  const results = $("results");
-  if (!start) results.replaceChildren();
-  const rows = visibleResources.slice(start, start + pageSize).map(resourceRow);
-  results.append(...rows);
-  const shown = results.children.length;
-  const total = visibleResources.length;
-  const more = $("resource-more");
-  more.hidden = shown === total;
-  more.textContent = libraryText("Show more", "Mostrar más");
-  $("resource-result-count").textContent = total
-    ? libraryText(`Showing ${shown} of ${total} resources`, `Mostrando ${shown} de ${total} recursos`)
-    : libraryText("No matching resources. Try another search or clear the filters.", "No se encontraron recursos. Prueba otra búsqueda o borra los filtros.");
-  if (start) rows[0]?.querySelector("button").focus();
+function renderCategoryButtons(counts, total) {
+  const group = $("resource-category");
+  const focused = group.contains(document.activeElement) ? document.activeElement.value : null;
+  const categories = [
+    ["", libraryText("All categories", "Todas las categorías"), total],
+    ...tagCategories.map(([category]) => {
+      const key = categoryKey(category);
+      return [key, filterLabel(category), counts.get(key) || 0];
+    }),
+  ];
+  const buttons = categories.map(([key, name, count]) => {
+    const button = el("button");
+    button.type = "button";
+    button.value = key;
+    button.setAttribute("aria-pressed", String(key === browseCategory));
+    button.append(el("span", name), el("span", String(count), "library-category-count"));
+    button.onclick = () => {
+      browseCategory = key !== browseCategory ? key : "";
+      render();
+    };
+    return button;
+  });
+  group.replaceChildren(...buttons);
+  if (focused !== null) buttons.find(button => button.value === focused)?.focus();
 }
 
 function render() {
@@ -703,13 +711,7 @@ function render() {
   }
 
   if (!tagCategories.some(([category]) => categoryKey(category) === browseCategory)) browseCategory = "";
-  setLibraryChoices("resource-category", libraryText("Category", "Categoría"), [
-    ["", libraryText("All categories", "Todas las categorías")],
-    ...tagCategories.map(([category]) => {
-      const key = categoryKey(category);
-      return [key, filterLabel(category) + " (" + (categoryCounts.get(key) || 0) + ")"];
-    }),
-  ], browseCategory);
+  renderCategoryButtons(categoryCounts, matches.length);
   setLibraryChoices("roles", libraryText("Audience", "Público"), ["All roles", ...roles].map(v => [v, filterLabel(v)]), role);
   setLibraryChoices("types", libraryText("Resource type", "Tipo de recurso"), ["All types", ...types].map(v => [v, filterLabel(v)]), type);
 
@@ -718,21 +720,23 @@ function render() {
     [...selectedTags].some(key => !libraryInSpanish || key !== spanishTag) || (libraryInSpanish && !selectedTags.has(spanishTag)));
   reset.textContent = libraryText("Clear filters", "Borrar filtros");
   const locale = libraryText("en", "es");
-  visibleResources = matches
+  const visibleResources = matches
     .filter(({ keys }) => !browseCategory || keys.has(browseCategory))
     .sort((a, b) => b.score - a.score || a.resource.title.localeCompare(b.resource.title, locale))
     .map(({ resource }) => resource);
-  showResourceRows();
+  $("results").replaceChildren(...visibleResources.map(resourceRow));
+  const total = visibleResources.length;
+  $("resource-result-count").textContent = total
+    ? libraryText(`${total} ${total === 1 ? "resource" : "resources"}`, `${total} ${total === 1 ? "recurso" : "recursos"}`)
+    : libraryText("No matching resources. Try another search or clear the filters.", "No se encontraron recursos. Prueba otra búsqueda o borra los filtros.");
 }
 
-$("resource-category").onchange = event => { browseCategory = event.target.value; render(); };
 $("roles").onchange = event => { role = event.target.value; render(); };
 $("types").onchange = event => { type = event.target.value; render(); };
 $("resource-reset").onclick = () => {
   showOnlyResourceTag(libraryInSpanish ? spanishTag : null);
   $("search").focus();
 };
-$("resource-more").onclick = () => showResourceRows($("results").children.length);
 
 function resourceDetails(resource) {
   const website = resourceWebsite(resource);
