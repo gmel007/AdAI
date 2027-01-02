@@ -171,7 +171,10 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
 .library-category-count { flex:none; background:#edf3f4; color:#234b54; padding:.08rem .38rem; border-radius:.35rem; font-size:.8rem; font-variant-numeric:tabular-nums; }
 .library-category-grid button[aria-pressed="true"] .library-category-count { background:#fff; color:#155365; }
 #resource-tags-active:empty { display:none; }
-#resource-result-count { margin:1.1rem 0 .4rem; color:#3b555a; font-weight:600; font-size:.9rem; }
+.library-results-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .75rem; margin:1rem 0 .35rem; }
+.library-group-actions:not([hidden]) { display:flex; flex-wrap:wrap; gap:.4rem; }
+.library-group-actions button { min-height:44px; padding:.4rem .65rem; color:#155365; font-size:.88rem; }
+#resource-result-count { margin:0; color:#3b555a; font-weight:600; font-size:.9rem; }
 .library-category-help { margin:0 0 .55rem; color:#466068; font-size:.9rem; }
 .library-result-groups { display:grid; gap:1.2rem; }
 .library-result-group > summary { min-height:44px; padding:.6rem .45rem; color:#143e4b; cursor:pointer; }
@@ -211,7 +214,13 @@ nav a[aria-current=page] { font-weight:750; text-decoration:underline; text-unde
   <button id="resource-tags-clear" type="button" disabled>Clear tags</button>
 </details>
 <p id="resource-tags-active"></p>
-<p id="resource-result-count" role="status"></p>
+<div class="library-results-toolbar">
+  <p id="resource-result-count" role="status"></p>
+  <div class="library-group-actions" id="resource-group-actions" hidden>
+    <button id="resource-expand-all" type="button" aria-controls="results"><span data-library-en>Expand all</span><span data-library-es hidden>Expandir todo</span></button>
+    <button id="resource-collapse-all" type="button" aria-controls="results"><span data-library-en>Collapse all</span><span data-library-es hidden>Contraer todo</span></button>
+  </div>
+</div>
 <div id="results" class="library-result-groups"></div>
 <div class="library-featured">
 <aside class="library-toolkit">
@@ -894,4 +903,4 @@ Submitted by: [clerk]</pre></article></div>
   </div>
   </div>
 </dialog>
-<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=board-toolkit1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js?v=resource-links6"></script><script src="/app.js?v=collapsible-groups"></script><script src="/av-budget.js?v=19" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>
+<script src="/adai-clipboard.js"></script><script type="module" src="/prompt-builder.js?v=layout2"></script><script type="module" src="/learning.js?v=board-toolkit1"></script><script type="module" src="/site-editor.js?v=history1"></script><script src="resources.js"></script><script src="/ad-blocks.js?v=resource-links6"></script><script src="/app.js?v=expand-collapse-all"></script><script src="/av-budget.js?v=19" defer></script><script type="module" src="/category-sort.js?v=2"></script><script type="module" src="/start-prompts.js?v=menu1"></script></body></html>

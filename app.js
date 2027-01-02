@@ -716,7 +716,15 @@ function renderResourceGroups(matches, categories) {
     sections.push(group);
   }
   $("results").replaceChildren(...sections);
+  $("resource-group-actions").hidden = sections.length === 0;
 }
+
+function setResourceGroupsOpen(open) {
+  for (const group of $("results").children) group.open = open;
+}
+
+$("resource-expand-all").onclick = () => setResourceGroupsOpen(true);
+$("resource-collapse-all").onclick = () => setResourceGroupsOpen(false);
 
 function render() {
   updateLibraryLanguage();
