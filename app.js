@@ -541,7 +541,7 @@ function updateLibraryLanguage() {
 
 
 function showOnlyResourceTag(key) {
-  browseCategory = "";
+  browseCategories.clear();
   selectedTags.clear();
   if (key) selectedTags.add(key);
   role = "All roles";
@@ -648,7 +648,7 @@ function renderTagFilter() {
 }
 
 const $=id=>document.getElementById(id), roles=['Everyone','Pastors','Elders','Church leaders'], types=['Guide','Prompt','Template'];let library=window.seedResources, role='All roles',type='All types',current=null;const key='adai-library-v1';function valid(a){return Array.isArray(a)&&a.every(r=>['id','title','role','type','description','body'].every(k=>typeof r[k]==='string')&&roles.includes(r.role)&&types.includes(r.type)&&(r.websiteLabel===undefined||typeof r.websiteLabel==='string')&&(r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag=>typeof tag==='string')))}function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function persist(refreshEditor = true, record = true){if (record) recordResourceChange();try{localStorage.setItem(key,savedResourceDraft);$('status').textContent='Saved locally.'}catch(e){$('status').textContent='Browser storage unavailable. Export before closing.'}render();if(refreshEditor)editList()}
-let browseCategory = "";
+const browseCategories = new Set();
 
 function setLibraryChoices(id, label, choices, selected) {
   const select = $(id);
@@ -671,16 +671,48 @@ function renderCategoryButtons(counts, total) {
     const button = el("button");
     button.type = "button";
     button.value = key;
-    button.setAttribute("aria-pressed", String(key === browseCategory));
+    button.setAttribute("aria-pressed", String(key ? browseCategories.has(key) : browseCategories.size === 0));
     button.append(el("span", name), el("span", String(count), "library-category-count"));
     button.onclick = () => {
-      browseCategory = key !== browseCategory ? key : "";
+      if (!key) browseCategories.clear();
+      else if (!browseCategories.delete(key)) browseCategories.add(key);
       render();
     };
     return button;
   });
   group.replaceChildren(...buttons);
   if (focused !== null) buttons.find(button => button.value === focused)?.focus();
+}
+
+function renderResourceGroups(matches, categories) {
+  const topics = tagCategories
+    .map(([category, tags]) => [categoryKey(category), tags.map(tagKey)])
+    .filter(([key]) => categories.has(key));
+  const groups = new Map([...categories.keys()].map(key => [key, []]));
+  groups.set("", []);
+  for (const { resource, keys } of matches) {
+    let category = "";
+    let best = 0;
+    for (const [key, tags] of topics) {
+      const score = tags.filter(tag => keys.has(tag)).length;
+      if (score > best) {
+        category = key;
+        best = score;
+      }
+    }
+    groups.get(category).push(resourceRow(resource));
+  }
+  const sections = [];
+  for (const [key, rows] of groups) {
+    if (!rows.length) continue;
+    const group = el("div", undefined, "library-result-group");
+    const heading = key ? filterLabel(categories.get(key)) : libraryText("Other resources", "Otros recursos");
+    const list = el("ul", undefined, "library-results");
+    list.append(...rows);
+    group.append(el("h2", heading), list);
+    sections.push(group);
+  }
+  $("results").replaceChildren(...sections);
 }
 
 function render() {
@@ -710,21 +742,26 @@ function render() {
     matches.push({ resource, keys, score });
   }
 
-  if (!tagCategories.some(([category]) => categoryKey(category) === browseCategory)) browseCategory = "";
+  const categories = new Map(tagCategories.map(([category]) => [categoryKey(category), category]));
+  for (const key of browseCategories) {
+    if (!categories.has(key)) browseCategories.delete(key);
+  }
   renderCategoryButtons(categoryCounts, matches.length);
   setLibraryChoices("roles", libraryText("Audience", "Público"), ["All roles", ...roles].map(v => [v, filterLabel(v)]), role);
   setLibraryChoices("types", libraryText("Resource type", "Tipo de recurso"), ["All types", ...types].map(v => [v, filterLabel(v)]), type);
 
   const reset = $("resource-reset");
-  reset.hidden = !(browseCategory || role !== "All roles" || type !== "All types" || terms.length ||
+  reset.hidden = !(browseCategories.size || role !== "All roles" || type !== "All types" || terms.length ||
     [...selectedTags].some(key => !libraryInSpanish || key !== spanishTag) || (libraryInSpanish && !selectedTags.has(spanishTag)));
   reset.textContent = libraryText("Clear filters", "Borrar filtros");
   const locale = libraryText("en", "es");
+  const visibleCategories = browseCategories.size
+    ? new Map([...categories].filter(([key]) => browseCategories.has(key)))
+    : categories;
   const visibleResources = matches
-    .filter(({ keys }) => !browseCategory || keys.has(browseCategory))
-    .sort((a, b) => b.score - a.score || a.resource.title.localeCompare(b.resource.title, locale))
-    .map(({ resource }) => resource);
-  $("results").replaceChildren(...visibleResources.map(resourceRow));
+    .filter(({ keys }) => !browseCategories.size || [...browseCategories].some(key => keys.has(key)))
+    .sort((a, b) => b.score - a.score || a.resource.title.localeCompare(b.resource.title, locale));
+  renderResourceGroups(visibleResources, visibleCategories);
   const total = visibleResources.length;
   $("resource-result-count").textContent = total
     ? libraryText(`${total} ${total === 1 ? "resource" : "resources"}`, `${total} ${total === 1 ? "recurso" : "recursos"}`)
